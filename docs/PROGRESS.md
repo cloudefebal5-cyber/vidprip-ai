@@ -9,9 +9,9 @@
 ## Current state
 - The approved home shell is retained in the runnable app; its incomplete watermark payload was removed so it no longer breaks HTML parsing.
 - The static prototype supports mode selection, chat history and search, quiz selection/submission/review, content outlines and download, library history, settings persistence, text attachments, and browser-supported voice input.
-- Quiz mode accepts JPEG, PNG, and WebP study photos; Gemini key rotation extracts the material before Cerebras generates the quiz.
+- Quiz mode accepts JPEG, PNG, and WebP study photos; Gemini key rotation extracts the material before Cloudflare Workers AI generates the quiz.
 - Added the user's supplied VidPrep logo as the homepage watermark, drawer identity, and favicon.
-- Routed chat exclusively through Groq, quizzes exclusively through Cerebras, and content exclusively through Gemini. Each feature tries its provider's three configured API keys in order, staying with that provider when a key fails.
+- Routed chat exclusively through Groq, quizzes exclusively through Cloudflare Workers AI, and content exclusively through Gemini. Each provider's configured credentials are tried in order; Cloudflare requires its account ID.
 - Added Supabase email/password sign-up/sign-in and API bearer-token verification; AI provider secrets remain server-side.
 - Added authenticated Supabase persistence for chat exchanges, quizzes, and generated content, plus account-history hydration after sign-in.
 - Chat follow-up turns append to the existing signed-in conversation, restore from account history, and provide recent saved turns as model context.
@@ -29,19 +29,19 @@
 - Connect real Supabase credentials.
 - Set real environment variables in Vercel.
 - Run the schema on Supabase.
-- Verify live login and all three provider credentials/model IDs with real requests.
+- Verify live login, all provider credentials, and model availability with real requests.
 - Complete deployment and production monitoring checks.
 
 ## Validation
 - Served the static app locally and exercised multi-turn chat rendering, quiz generation/submission/review, content generation, settings persistence, text attachment, and the unsupported-microphone fallback in a browser.
 - Confirmed user-supplied HTML renders as text rather than markup.
-- Mock-tested Groq, Gemini, and Cerebras provider adapters and API handlers.
-- Mock-tested per-feature provider routing and key rotation (Groq chat, Cerebras quiz, Gemini content); provider-specific credentials still need live validation.
+- Mock-tested Groq, Gemini, and the previous Cerebras provider adapters and API handlers; the Cloudflare Workers AI replacement still needs live credential validation.
+- Mock-tested per-feature routing and key rotation for the previous provider setup; Cloudflare quiz credentials and request/response behavior still need live validation.
 - Mock-tested signed-in chat follow-up context and append-to-existing-chat persistence.
 - Mock-tested quiz completion validation and server-side score persistence.
-- Mock-tested photo OCR fallback from Gemini key 1 to key 2, then Cerebras quiz generation, with one quota reservation for the combined request.
+- Mock-tested photo OCR fallback from Gemini key 1 to key 2, then the previous Cerebras quiz generation, with one quota reservation for the combined request. Revalidate the quiz generation step with Cloudflare Workers AI.
 - Browser-tested photo selection, automatic switch to Quiz mode, attachment preview/removal, and the explicit live-service requirement instead of a fake OCR result in static demo mode.
 - Parsed all modified JavaScript sources in the browser runtime; Node.js/npm are unavailable for the package test runner.
 - Confirmed the Gemini API key is sent in a request header, not included in its URL.
 - SQL, Supabase RLS, persistence, and quota behavior still need validation against a configured Supabase project; no Supabase credentials are available in this workspace.
-- The live provider path and Supabase sign-in cannot be exercised without the user's provider/Supabase credentials.
+- The live provider path and Supabase sign-in cannot be exercised without the user's provider/Supabase credentials. Configure `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN` for live quiz generation.
