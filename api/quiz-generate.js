@@ -35,7 +35,7 @@ export default async function handler(req, res) {
     }
 
     const result = await generateWithFallback({
-      provider: 'cerebras',
+      provider: 'cloudflare',
       systemPrompt: [
         'Create a useful study quiz from the supplied source. Do not invent unsupported facts.',
         `Return only a JSON object with shape {"title":"string","subject":"string","questions":[{"id":1,"q":"question","options":["A","B","C","D"],"correctIndex":0,"solution":"explanation"}]}.`,
