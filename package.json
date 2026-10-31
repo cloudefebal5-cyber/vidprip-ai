@@ -1,0 +1,13 @@
+{
+  "name": "vidprep-ai",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "^2.45.5",
+    "zod": "^3.23.8"
+  }
+}
