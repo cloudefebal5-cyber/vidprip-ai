@@ -85,6 +85,7 @@ const appState = {
   authMode: 'signin',
   attachments: [],
   pending: null,
+  reveal: null,
   apiConfig: null,
   usage: null,
   imageAttachment: null
@@ -729,14 +730,105 @@ function renderChatHistory() {
     { role: 'assistant', content: chat.reply }
   ]) : [])];
   if (pending) messages.push({ role: 'user', content: pending.message });
-  chatList.innerHTML = messages.map((message) => message.role === 'assistant'
-    ? `<div class="vp-message vp-message-assistant"><div class="vp-bubble assistant vp-md">${window.renderMarkdown(message.content)}</div></div>`
+  const lastIndex = messages.length - 1;
+  chatList.innerHTML = messages.map((message, index) => message.role === 'assistant'
+    ? `<div class="vp-message vp-message-assistant"><div class="vp-bubble assistant vp-md">${window.renderMarkdown(appState.reveal && index === lastIndex && !pending ? revealText(appState.reveal) : message.content)}</div></div>`
     : `<div class="vp-message vp-message-user"><div class="vp-bubble user">${escapeHTML(message.content)}</div></div>`
   ).join('') + (pending
     ? '<div class="vp-message vp-message-assistant"><div class="vp-thinking" role="status" aria-label="VidPrep AI is thinking"><img src="assets/vidprep-ai-mark.png" alt=""></div></div>'
     : '');
   window.typesetMath(chatList);
   requestAnimationFrame(() => { chatList.scrollTop = chatList.scrollHeight; });
+}
+
+// ---- ChatGPT-style typing: the answer appears word by word instead of all at once ----
+function cutUnfinishedMath(text) {
+  // Do not show a half-written formula or code block; it appears once it is complete.
+  let out = text;
+  const cutAt = (marker) => {
+    const count = out.split(marker).length - 1;
+    if (count % 2 === 1) out = out.slice(0, out.lastIndexOf(marker));
+  };
+  cutAt('```');
+  cutAt('$$');
+  const opens = (a, b) => out.lastIndexOf(a) > out.lastIndexOf(b);
+  if (opens('\\[', '\\]')) out = out.slice(0, out.lastIndexOf('\\['));
+  if (opens('\\(', '\\)')) out = out.slice(0, out.lastIndexOf('\\('));
+  const singles = out.replace(/\$\$/g, '').split('$').length - 1;
+  if (singles % 2 === 1) out = out.slice(0, out.lastIndexOf('$'));
+  return out;
+}
+
+function revealText(reveal) {
+  return reveal.pos >= reveal.text.length ? reveal.text : cutUnfinishedMath(reveal.text.slice(0, reveal.pos));
+}
+
+function stopReveal() {
+  if (!appState.reveal) return;
+  cancelAnimationFrame(appState.reveal.raf);
+  appState.reveal = null;
+}
+
+function startReveal(fullText) {
+  stopReveal();
+  const text = String(fullText || '');
+  if (!text || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
+  // Long answers type faster so nobody waits more than ~9 seconds.
+  const perSecond = Math.max(90, text.length / 9);
+  const reveal = { text, pos: 0, last: performance.now(), raf: 0 };
+  appState.reveal = reveal;
+  const tick = (now) => {
+    if (appState.reveal !== reveal) return;
+    reveal.pos = Math.min(text.length, reveal.pos + Math.max(1, Math.round(((now - reveal.last) / 1000) * perSecond)));
+    reveal.last = now;
+    // finish on a word boundary so words do not jump in the middle
+    if (reveal.pos < text.length) {
+      const nextSpace = text.slice(reveal.pos, reveal.pos + 12).search(/\s/);
+      if (nextSpace > 0) reveal.pos += nextSpace;
+    }
+    const bubble = chatList.querySelector('.vp-message-assistant:last-child .vp-bubble');
+    if (bubble) {
+      const nearBottom = chatList.scrollHeight - chatList.scrollTop - chatList.clientHeight < 140;
+      bubble.innerHTML = window.renderMarkdown(revealText(reveal));
+      window.typesetMath(bubble);
+      if (nearBottom) chatList.scrollTop = chatList.scrollHeight;
+    }
+    if (reveal.pos >= text.length) {
+      appState.reveal = null;
+      return;
+    }
+    reveal.raf = requestAnimationFrame(tick);
+  };
+  reveal.raf = requestAnimationFrame(tick);
+}
+
+// ---- Visible "generating" card for quiz / content so the user never sees a frozen screen ----
+let generatingTimer = null;
+function showGenerating(kind) {
+  hideGenerating();
+  const steps = kind === 'quiz'
+    ? ['Reading your topic…', 'Writing the questions…', 'Preparing the options…', 'Checking the answers…', 'Almost ready…']
+    : ['Understanding your idea…', 'Writing the script…', 'Preparing titles and tags…', 'Almost ready…'];
+  const box = document.createElement('div');
+  box.id = 'vp-generating';
+  box.setAttribute('role', 'status');
+  box.setAttribute('aria-live', 'polite');
+  box.innerHTML = `<div class="vp-gen-card"><img src="assets/vidprep-ai-mark.png" alt=""><strong>${kind === 'quiz' ? 'Generating your quiz' : 'Generating your content'}</strong><span class="vp-gen-step">${steps[0]}</span><small class="vp-gen-wait"></small></div>`;
+  document.body.appendChild(box);
+  let index = 0;
+  let seconds = 0;
+  const stepEl = box.querySelector('.vp-gen-step');
+  const waitEl = box.querySelector('.vp-gen-wait');
+  generatingTimer = setInterval(() => {
+    seconds += 1;
+    if (seconds % 4 === 0 && index < steps.length - 1) { index += 1; stepEl.textContent = steps[index]; }
+    if (seconds >= 20) waitEl.textContent = 'Taking a little longer than usual, please wait…';
+  }, 1000);
+}
+function hideGenerating() {
+  clearInterval(generatingTimer);
+  generatingTimer = null;
+  document.getElementById('vp-generating')?.remove();
 }
 
 function updateDrawer(query = '') {
@@ -788,7 +880,10 @@ function chatNormal(message, reply, provider = null, serverId = null, existingCh
   appState.chats.unshift(chat);
   appState.activeChatId = chat.id;
   persistState();
+  stopReveal();
+  if (reply) appState.reveal = { text: reply, pos: 0, last: performance.now(), raf: 0 };
   renderChatHistory();
+  if (reply) startReveal(reply);
   updateDrawer();
 }
 
@@ -995,7 +1090,8 @@ window.VP = {
     }
     if (sendBtn.disabled) return false;
     sendBtn.disabled = true;
-    if (selectedMode) window.VP.say('Generating…');
+    stopReveal();
+    if (selectedMode) showGenerating(selectedMode === 'quiz' ? 'quiz' : 'content');
     try {
       if (selectedMode === 'quiz') {
         const result = await requestAI('/api/quiz-generate', {
@@ -1062,6 +1158,7 @@ window.VP = {
       window.VP.say(error.message || 'AI request failed. Please try again.');
       return false;
     } finally {
+      hideGenerating();
       sendBtn.disabled = false;
     }
   }
