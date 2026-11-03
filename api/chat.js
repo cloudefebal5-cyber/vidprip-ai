@@ -1,4 +1,4 @@
-import { generateWithFallback } from '../lib/ai/providers.js';
+import { generateWithChain } from '../lib/ai/providers.js';
 import { AI_MODELS } from '../lib/ai/config.js';
 import { chatSystemPrompt, extractUrls, fetchPageText, isYouTubeUrl, looksLikeMath, readChatAttachments } from '../lib/ai/chat-context.js';
 import { readPrompt, requirePost, requireUser, reserveAIGeneration, respondWithAIError, styleInstructions } from '../lib/ai/http.js';
@@ -56,21 +56,20 @@ export default async function handler(req, res) {
       else notes.push(`The link ${page.url} could not be read (${page.error}); tell the user briefly and answer with what you can.`);
     }
     const useGemini = media.length > 0;
-    const run = (withMedia) => generateWithFallback(useGemini
-      ? {
-        provider: 'gemini',
+    // Files/videos need Gemini. Plain text tries Groq's 3 keys, then Gemini's 3 keys.
+    const run = (withMedia) => useGemini
+      ? generateWithChain([{ provider: 'gemini', media: withMedia, hasVision: true }], {
         systemPrompt: chatSystemPrompt(styleInstructions(req.body), { math, hasMedia: withMedia.length > 0, linkNotes: notes.join(' ') }),
         userPrompt,
-        conversation,
-        media: withMedia,
-        hasVision: true
-      }
-      : {
-        provider: 'groq',
+        conversation
+      })
+      : generateWithChain([
+        { provider: 'groq', models: math ? [...AI_MODELS.groqMath, ...AI_MODELS.groq] : undefined },
+        { provider: 'gemini' }
+      ], {
         systemPrompt: chatSystemPrompt(styleInstructions(req.body), { math, hasMedia: false, linkNotes: notes.join(' ') }),
         userPrompt,
-        conversation,
-        models: math ? [...AI_MODELS.groqMath, ...AI_MODELS.groq] : undefined
+        conversation
       });
     let result;
     try {
