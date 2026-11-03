@@ -53,3 +53,9 @@
 - Markdown + KaTeX rendering; math prompts require step-by-step LaTeX with verification.
 - Blinking logo while thinking; watermark only on empty home; keyboard only lifts the composer.
 - PWA: manifest.webmanifest, sw.js, icons in assets/.
+
+## Update: typing answers, generating card, 9-key switching
+- Chat answers now type out word by word (math/code blocks appear when complete); KaTeX output is cached while typing.
+- Quiz/content show a visible blinking-logo "Generating…" card with changing steps until the result is ready (no more disappearing toast).
+- When a key's quota is full (429) the whole key is skipped and the next key is used; then the next provider. Quiz: Cloudflare→Gemini→Groq. Content: Gemini→Groq→Cloudflare. Chat: Groq→Gemini (files: Gemini). 3 keys x 3 providers = 9 keys.
+- JSON (quiz/content) attempts get 28s instead of 12s so 30-question quizzes do not time out.
