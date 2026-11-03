@@ -1,4 +1,4 @@
-import { generateWithFallback, parseJsonResponse } from '../lib/ai/providers.js';
+import { generateWithChain, parseJsonResponse } from '../lib/ai/providers.js';
 import { readPrompt, requirePost, requireUser, reserveAIGeneration, respondWithAIError, styleInstructions } from '../lib/ai/http.js';
 import { releaseDailyUsage, saveGeneratedHistory } from '../lib/supabase.js';
 
@@ -19,8 +19,7 @@ export default async function handler(req, res) {
   if (!usage) return;
 
   try {
-    const result = await generateWithFallback({
-      provider: 'gemini',
+    const result = await generateWithChain([{ provider: 'gemini' }, { provider: 'groq' }, { provider: 'cloudflare' }], {
       systemPrompt: [
         `Create a complete ${kind === 'short' ? 'YouTube Short' : 'long-form video'} outline based on the topic.`,
         'Return only a JSON object with shape {"title":"string","sections":[{"title":"Hook","text":"..."},{"title":"Script","text":"..."},{"title":"Call to action","text":"..."},{"title":"Description","text":"..."},{"title":"Tags","text":"..."}]}.',
