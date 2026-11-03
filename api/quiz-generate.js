@@ -1,4 +1,4 @@
-import { extractImageTextWithFallback, generateWithChain, parseJsonResponse } from '../lib/ai/providers.js';
+import { AIError, extractImageTextWithFallback, generateWithChain, parseJsonResponse } from '../lib/ai/providers.js';
 import { readImageAttachment, readPrompt, requirePost, requireUser, reserveAIGeneration, respondWithAIError, styleInstructions } from '../lib/ai/http.js';
 import { releaseDailyUsage, saveGeneratedHistory } from '../lib/supabase.js';
 
@@ -34,42 +34,97 @@ export default async function handler(req, res) {
       sourceExtractionProvider = extraction.provider;
     }
 
-    const result = await generateWithChain([{ provider: 'cloudflare' }, { provider: 'gemini' }, { provider: 'groq' }], {
-      systemPrompt: [
-        'Create a useful study quiz from the supplied source. Do not invent unsupported facts.',
-        `Return only a JSON object with shape {"title":"string","subject":"string","questions":[{"id":1,"q":"question","options":["A","B","C","D"],"correctIndex":0,"solution":"explanation"}]}.`,
-        `Return exactly ${count} questions. Each question must have exactly four options and correctIndex must be a zero-based integer from 0 to 3.`,
+    const topicMode = !image && prompt.length <= 400;
+    const startedAt = Date.now();
+    const chain = [{ provider: 'cloudflare' }, { provider: 'gemini' }, { provider: 'groq' }];
+    const shape = '{"title":"string","subject":"string","questions":[{"q":"question","options":["A","B","C","D"],"correctIndex":0,"solution":"short explanation"}]}';
+    let lastAIError = null;
+
+    // Small batches (10 questions) are far more reliable than one 30-question answer.
+    const makeBatch = async (n, part, parts, avoid) => {
+      const system = [
+        topicMode
+          ? `The user wants a quiz about this topic: "${prompt}". EVERY question must be directly about this topic, using accurate general knowledge. Never switch to another subject.`
+          : 'Create questions only from the supplied study material. Do not invent facts that are not in it.',
+        `Write exactly ${n} multiple-choice questions. This is part ${part} of ${parts}: cover different sub-topics / different sections than the other parts, so no two questions test the same fact.`,
+        avoid.length ? `Do NOT repeat or rephrase any of these questions: ${avoid.join(' | ')}` : '',
+        'Each question has exactly four distinct options and exactly one correct answer. correctIndex is the zero-based index (0-3) of the correct option; vary its position between questions.',
+        'If the reply language is Auto, write in the same language and script the user used (Hinglish stays in Roman letters).',
+        `Return only a JSON object with shape ${shape}.`,
         styleInstructions(req.body)
-      ].join(' '),
-      userPrompt: sourceText,
-      jsonMode: true
-    });
-    const quiz = parseJsonResponse(result.text);
-    if (
-      typeof quiz.title !== 'string' ||
-      quiz.title.length > 200 ||
-      typeof quiz.subject !== 'string' ||
-      quiz.subject.length > 120 ||
-      !Array.isArray(quiz.questions) ||
-      quiz.questions.length !== count ||
-      quiz.questions.some((question, index) => (
-        question.id !== index + 1 ||
-        typeof question.q !== 'string' ||
-        !question.q.trim() ||
-        question.q.length > 1500 ||
-        !Array.isArray(question.options) ||
-        question.options.length !== 4 ||
-        question.options.some((option) => typeof option !== 'string' || !option.trim() || option.length > 300) ||
-        !Number.isInteger(question.correctIndex) ||
-        question.correctIndex < 0 ||
-        question.correctIndex > 3 ||
-        typeof question.solution !== 'string' ||
-        !question.solution.trim() ||
-        question.solution.length > 3000
-      ))
-    ) {
-      throw new Error('The generated quiz did not match the required question format.');
+      ].filter(Boolean).join(' ');
+      for (let attempt = 0; attempt < 2; attempt += 1) {
+        try {
+          const result = await generateWithChain(chain, {
+            systemPrompt: system,
+            userPrompt: topicMode ? `Topic: ${prompt}` : sourceText,
+            jsonMode: true,
+            temperature: 0.7
+          });
+          const parsed = parseJsonResponse(result.text);
+          if (Array.isArray(parsed.questions) && parsed.questions.length) return { ...parsed, provider: result.provider };
+        } catch (error) {
+          if (error instanceof AIError) lastAIError = error;
+          if (['AI_NOT_CONFIGURED', 'AI_RATE_LIMITED'].includes(error?.code)) return null;
+        }
+      }
+      return null;
+    };
+
+    const normalize = (text) => String(text).toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+    const seen = new Set();
+    const questions = [];
+    let meta = null;
+    let provider = null;
+    const addQuestions = (batch) => {
+      if (!batch) return;
+      provider = provider || batch.provider;
+      if (!meta && typeof batch.title === 'string' && batch.title.trim()) {
+        meta = { title: batch.title.trim().slice(0, 200), subject: String(batch.subject || 'General Study').trim().slice(0, 120) };
+      }
+      for (const item of batch.questions) {
+        if (
+          !item || typeof item.q !== 'string' || !item.q.trim() || item.q.length > 1500 ||
+          !Array.isArray(item.options) || item.options.length !== 4 ||
+          item.options.some((option) => typeof option !== 'string' || !option.trim() || option.length > 300) ||
+          new Set(item.options.map(normalize)).size !== 4 ||
+          !Number.isInteger(item.correctIndex) || item.correctIndex < 0 || item.correctIndex > 3
+        ) continue;
+        const key = normalize(item.q).slice(0, 80);
+        if (seen.has(key)) continue;
+        seen.add(key);
+        // shuffle options so the right answer is not always in the same place
+        const order = [0, 1, 2, 3].sort(() => Math.random() - 0.5);
+        questions.push({
+          q: item.q.trim(),
+          options: order.map((index) => item.options[index].trim()),
+          correctIndex: order.indexOf(item.correctIndex),
+          solution: (typeof item.solution === 'string' && item.solution.trim() ? item.solution : 'Correct answer shown above.').trim().slice(0, 3000)
+        });
+      }
+    };
+
+    const parts = Math.ceil(count / 10);
+    const sizes = Array.from({ length: parts }, (_, index) => (index < parts - 1 ? 10 : count - 10 * (parts - 1)));
+    const batches = await Promise.all(sizes.map((size, index) => makeBatch(size, index + 1, parts, [])));
+    batches.forEach(addQuestions);
+
+    // Top up when some questions were duplicates/invalid (at most 2 extra rounds, inside the time limit).
+    for (let round = 0; round < 2 && questions.length < count && Date.now() - startedAt < 32000; round += 1) {
+      const missing = Math.min(10, count - questions.length + 2);
+      const avoid = questions.slice(0, 40).map((item) => item.q.slice(0, 90));
+      addQuestions(await makeBatch(missing, round + 1, round + 2, avoid));
     }
+
+    if (questions.length < Math.min(count, 3)) {
+      throw lastAIError || new Error('The generated quiz did not contain enough valid questions.');
+    }
+    const quiz = {
+      title: meta?.title || prompt.slice(0, 60),
+      subject: meta?.subject || 'General Study',
+      questions: questions.slice(0, count).map((item, index) => ({ id: index + 1, ...item }))
+    };
+    const result = { provider };
 
     const historyId = await saveGeneratedHistory(
       auth.accessToken,
