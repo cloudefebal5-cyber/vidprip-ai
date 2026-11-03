@@ -114,13 +114,25 @@
     return katexPromise;
   }
 
+  const mathCache = new Map();
   function typesetMath(root) {
-    const nodes = (root || document).querySelectorAll('.vp-math:not([data-done])');
+    let nodes = [...(root || document).querySelectorAll('.vp-math:not([data-done])')];
+    if (!nodes.length) return;
+    // Formulas already rendered once (e.g. while the answer is typing) are reused instantly.
+    nodes = nodes.filter((node) => {
+      const hit = mathCache.get(`${node.dataset.display}|${node.textContent}`);
+      if (hit === undefined) return true;
+      node.innerHTML = hit;
+      node.dataset.done = '1';
+      return false;
+    });
     if (!nodes.length) return;
     loadKatex().then((katex) => {
       nodes.forEach((node) => {
+        const key = `${node.dataset.display}|${node.textContent}`;
         try {
           katex.render(node.textContent, node, { displayMode: node.dataset.display === '1', throwOnError: false, strict: 'ignore' });
+          if (mathCache.size < 300) mathCache.set(key, node.innerHTML);
         } catch (error) { /* leave the raw formula visible */ }
         node.dataset.done = '1';
       });
