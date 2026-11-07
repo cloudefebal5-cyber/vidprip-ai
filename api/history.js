@@ -12,7 +12,38 @@ export default async function handler(req, res) {
   if (!auth) return;
   try {
     if (req.method === 'POST') {
-      if (req.body?.action !== 'complete-quiz') {
+      const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+      const action = req.body?.action;
+      // Permanent deletes. messages are removed together with their chat (ON DELETE CASCADE).
+      const remove = (table, filter) => supabaseRequest(`${table}?${filter}`, auth.accessToken, {
+        method: 'DELETE',
+        headers: { Prefer: 'return=minimal' }
+      });
+      const uid = encodeURIComponent(auth.id);
+      if (action === 'delete-chat' || action === 'delete-quiz' || action === 'delete-content') {
+        const id = req.body.id;
+        if (typeof id !== 'string' || !UUID.test(id)) {
+          res.status(400).json({ error: 'Item ID is invalid.' });
+          return;
+        }
+        const table = action === 'delete-chat' ? 'chats' : action === 'delete-quiz' ? 'quiz_history' : 'content_history';
+        await remove(table, `id=eq.${encodeURIComponent(id)}&user_id=eq.${uid}`);
+        res.status(200).json({ ok: true, deleted: id });
+        return;
+      }
+      if (action === 'delete-all') {
+        const scope = req.body.scope;
+        if (!['chats', 'quizzes', 'contents', 'everything'].includes(scope)) {
+          res.status(400).json({ error: 'Unknown delete scope.' });
+          return;
+        }
+        if (scope === 'chats' || scope === 'everything') await remove('chats', `user_id=eq.${uid}`);
+        if (scope === 'quizzes' || scope === 'everything') await remove('quiz_history', `user_id=eq.${uid}`);
+        if (scope === 'contents' || scope === 'everything') await remove('content_history', `user_id=eq.${uid}`);
+        res.status(200).json({ ok: true, scope });
+        return;
+      }
+      if (action !== 'complete-quiz') {
         res.status(400).json({ error: 'Unsupported history action.' });
         return;
       }
