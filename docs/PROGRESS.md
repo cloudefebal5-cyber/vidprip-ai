@@ -59,3 +59,11 @@
 - Quiz/content show a visible blinking-logo "Generating…" card with changing steps until the result is ready (no more disappearing toast).
 - When a key's quota is full (429) the whole key is skipped and the next key is used; then the next provider. Quiz: Cloudflare→Gemini→Groq. Content: Gemini→Groq→Cloudflare. Chat: Groq→Gemini (files: Gemini). 3 keys x 3 providers = 9 keys.
 - JSON (quiz/content) attempts get 28s instead of 12s so 30-question quizzes do not time out.
+
+## Update 2 (reliability, copy/speak/delete, settings, dark mode)
+- AI: Groq, Cerebras, Gemini, OpenRouter, Cloudflare in one fallback chain; quota is tracked per key AND per model; automatic wait-and-retry (server + app) so errors appear only when everything is used up.
+- Chat, Quiz and Content now read photos, PDFs and links (web pages + YouTube).
+- Copy buttons (each content section, Copy all, chat messages); read-aloud speaker on answers.
+- Permanent delete: single chat, quiz, content, or everything (api/history.js actions delete-chat / delete-quiz / delete-content / delete-all).
+- New Settings: Profile, Usage, Preferences, Capabilities, Permissions, Color mode, Font style, Voice, Haptics, Notifications, Time & focus, Privacy, Sharing, Log out.
+- New optional env vars: CEREBRAS_API_KEY(_2/_3), OPENROUTER_API_KEY(_2/_3).
