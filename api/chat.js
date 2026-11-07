@@ -1,6 +1,6 @@
 import { generateWithChain } from '../lib/ai/providers.js';
-import { AI_MODELS } from '../lib/ai/config.js';
 import { chatSystemPrompt, extractUrls, fetchPageText, isYouTubeUrl, looksLikeMath, readChatAttachments } from '../lib/ai/chat-context.js';
+import { textChain, visionChain } from '../lib/ai/sources.js';
 import { readPrompt, requirePost, requireUser, reserveAIGeneration, respondWithAIError, styleInstructions } from '../lib/ai/http.js';
 import { appendChatExchange, getChatMessages, releaseDailyUsage, saveChatExchange } from '../lib/supabase.js';
 
@@ -43,7 +43,7 @@ export default async function handler(req, res) {
 
   try {
     const math = looksLikeMath(prompt);
-    const urls = extractUrls(prompt);
+    const urls = req.body?.readLinks === false ? [] : extractUrls(prompt);
     const youtube = urls.filter(isYouTubeUrl).slice(0, 1);
     const pages = await Promise.all(urls.filter((url) => !isYouTubeUrl(url)).slice(0, 2).map(fetchPageText));
     const media = attachments.map(({ mimeType, base64 }) => ({ mimeType, base64 }));
@@ -55,22 +55,16 @@ export default async function handler(req, res) {
       if (page.text) userPrompt += `\n\n[Content of ${page.url}${page.title ? ` — "${page.title}"` : ''}]\n${page.text}`;
       else notes.push(`The link ${page.url} could not be read (${page.error}); tell the user briefly and answer with what you can.`);
     }
-    const useGemini = media.length > 0;
-    // Files/videos need Gemini. Plain text tries Groq's 3 keys, then Gemini's 3 keys.
-    const run = (withMedia) => useGemini
-      ? generateWithChain([{ provider: 'gemini', media: withMedia, hasVision: true }], {
-        systemPrompt: chatSystemPrompt(styleInstructions(req.body), { math, hasMedia: withMedia.length > 0, linkNotes: notes.join(' ') }),
-        userPrompt,
-        conversation
-      })
-      : generateWithChain([
-        { provider: 'groq', models: math ? [...AI_MODELS.groqMath, ...AI_MODELS.groq] : undefined },
-        { provider: 'gemini' }
-      ], {
-        systemPrompt: chatSystemPrompt(styleInstructions(req.body), { math, hasMedia: false, linkNotes: notes.join(' ') }),
+    const useVision = media.length > 0;
+    // Photos/files/videos: Gemini first, then other vision models. Plain text: every provider that has a key, in turn.
+    const run = (withMedia) => {
+      const hasMedia = withMedia.length > 0;
+      return generateWithChain(hasMedia ? visionChain(withMedia) : textChain({ math }), {
+        systemPrompt: chatSystemPrompt(styleInstructions(req.body), { math, hasMedia, linkNotes: notes.join(' ') }),
         userPrompt,
         conversation
       });
+    };
     let result;
     try {
       result = await run(media);
