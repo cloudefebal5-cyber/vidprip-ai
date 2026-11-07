@@ -1,15 +1,18 @@
-import { AIError, extractImageTextWithFallback, generateWithChain, parseJsonResponse } from '../lib/ai/providers.js';
-import { readImageAttachment, readPrompt, requirePost, requireUser, reserveAIGeneration, respondWithAIError, styleInstructions } from '../lib/ai/http.js';
+import { AIError, extractMediaText, generateWithChain, parseJsonResponse } from '../lib/ai/providers.js';
+import { readChatAttachments } from '../lib/ai/chat-context.js';
+import { readLinks, textChain } from '../lib/ai/sources.js';
+import { readPrompt, requirePost, requireUser, reserveAIGeneration, respondWithAIError, styleInstructions } from '../lib/ai/http.js';
 import { releaseDailyUsage, saveGeneratedHistory } from '../lib/supabase.js';
 
 export default async function handler(req, res) {
   if (!requirePost(req, res)) return;
   const auth = await requireUser(req, res);
   if (!auth) return;
-  const image = readImageAttachment(req.body, res);
-  if (image === false) return;
-  const prompt = image && !(typeof req.body?.prompt === 'string' && req.body.prompt.trim())
-    ? 'Create a useful study quiz from the attached image.'
+  const attachments = readChatAttachments(req.body, res);
+  if (attachments === false) return;
+  const hasFiles = attachments.length > 0;
+  const prompt = hasFiles && !(typeof req.body?.prompt === 'string' && req.body.prompt.trim())
+    ? 'Create a useful study quiz from the attached material.'
     : readPrompt(req.body, res);
   if (!prompt) return;
 
@@ -25,18 +28,24 @@ export default async function handler(req, res) {
   try {
     let sourceText = prompt;
     let sourceExtractionProvider = null;
-    if (image) {
-      const extraction = await extractImageTextWithFallback(image);
+    if (hasFiles) {
+      const extraction = await extractMediaText(attachments.map(({ mimeType, base64 }) => ({ mimeType, base64 })));
       sourceText = [
-        `Study material extracted from the attached image:\n${extraction.text.slice(0, 20000)}`,
+        `Study material extracted from the attached photos/files:\n${extraction.text.slice(0, 20000)}`,
         `Additional instructions: ${prompt}`
       ].join('\n\n');
       sourceExtractionProvider = extraction.provider;
     }
+    const links = req.body?.readLinks === false ? { text: '', notes: [], urls: [] } : await readLinks(prompt);
+    if (links.text) sourceText += `\n\nStudy material from the links:${links.text}`;
+    if (!hasFiles && !links.text && links.urls.length && prompt.replace(/https?:\/\/\S+/g, '').trim().length < 10) {
+      throw new AIError('I could not read that link. Paste the text, or attach a photo, and try again.', 'LINK_UNREADABLE', 422);
+    }
+    const image = hasFiles || Boolean(links.text);
 
     const topicMode = !image && prompt.length <= 400;
     const startedAt = Date.now();
-    const chain = [{ provider: 'cloudflare' }, { provider: 'gemini' }, { provider: 'groq' }];
+    const chain = textChain({ first: 'cloudflare' });
     const shape = '{"title":"string","subject":"string","questions":[{"q":"question","options":["A","B","C","D"],"correctIndex":0,"solution":"short explanation"}]}';
     let lastAIError = null;
 
