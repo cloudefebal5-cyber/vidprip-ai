@@ -1,6 +1,6 @@
 // VidPrep AI service worker: makes the app installable and keeps the shell available offline.
 // Network-first for app files so a new deploy shows up immediately; API calls are never cached.
-const CACHE = 'vidprep-shell-v1';
+const CACHE = 'vidprep-shell-v2';
 const SHELL = [
   '/', '/index.html', '/css/app.css', '/js/main.js', '/js/markdown.js',
   '/manifest.webmanifest', '/assets/vidprep-ai-mark.png', '/assets/icon-192.png', '/assets/icon-512.png'
@@ -34,5 +34,15 @@ self.addEventListener('fetch', (event) => {
         return response;
       })
       .catch(() => caches.match(request).then((cached) => cached || (request.mode === 'navigate' ? caches.match('/index.html') : Response.error())))
+  );
+});
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  event.waitUntil(
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((list) => {
+      for (const client of list) { if ('focus' in client) return client.focus(); }
+      return self.clients.openWindow('/');
+    })
   );
 });
