@@ -604,3 +604,15 @@ input.vp-switch:checked ~ i::after { transform: translateX(20px); }
 .vp-install { display: flex; align-items: center; justify-content: center; gap: 8px; }
 .vp-gear { display: inline-flex; align-items: center; justify-content: center; }
 .vp-choice b { display: inline-flex; align-items: center; }
+
+/* ---------- AI Store ---------- */
+.vp-store-page .vp-screen-head { display: flex; align-items: center; gap: 10px; padding-bottom: 4px; }
+.vp-store-search { display: flex; align-items: center; gap: 8px; background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 0 14px; color: var(--mute); }
+.vp-store-search input { flex: 1; min-width: 0; border: 0 !important; background: transparent !important; outline: none; padding: 13px 0; font: inherit; color: var(--ink); }
+.vp-store-tile { width: 44px; height: 44px; border-radius: 12px; flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center; color: #fff; font-weight: 800; font-size: 20px; }
+.vp-store-tile.big { width: 72px; height: 72px; border-radius: 18px; font-size: 32px; }
+.vp-store-hero { display: flex; align-items: center; gap: 14px; padding: 4px 2px; }
+.vp-store-hero strong { display: block; font-size: 22px; font-weight: 800; }
+.vp-store-hero small { color: var(--mute); font-weight: 600; }
+.vp-store-install { display: flex; align-items: center; justify-content: center; gap: 8px; text-align: center; text-decoration: none; }
+.vp-store-page .hidden { display: none; }
