@@ -40,7 +40,6 @@ const defaultSettings = {
   length: 'Normal',
   quizQuestions: '30',
   difficulty: 'Medium',
-  theme: 'system',
   font: 'default',
   fontSize: 'medium',
   haptics: true,
@@ -58,16 +57,13 @@ const defaultSettings = {
 function applyAppearance() {
   let saved = {};
   try { saved = JSON.parse(localStorage.getItem('vp_settings') || '{}'); } catch (error) { /* ignore */ }
-  const theme = saved.theme || 'system';
-  const dark = theme === 'dark' || (theme === 'system' && window.matchMedia?.('(prefers-color-scheme: dark)').matches);
   const root = document.documentElement;
-  root.dataset.theme = dark ? 'dark' : 'light';
+  root.dataset.theme = 'light';
   root.dataset.font = saved.font || 'default';
   root.dataset.fsize = saved.fontSize || 'medium';
-  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', dark ? '#121212' : '#f1f1f1');
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', '#f1f1f1');
 }
 applyAppearance();
-window.matchMedia?.('(prefers-color-scheme: dark)').addEventListener?.('change', applyAppearance);
 
 function readStorage(key, fallback) {
   try {
@@ -492,12 +488,12 @@ drawer.innerHTML = `
     <button class="vp-new-chat" id="vp-new-chat">New chat</button>
     <div class="vp-search-box"><input id="vpSearch" placeholder="Search chats" /></div>
     <div class="vp-chat-groups"></div>
-    <button class="vp-install${deferredInstall ? '' : ' hidden'}" data-install id="vp-install" type="button">⬇ Install app</button>
+    <button class="vp-install${deferredInstall ? '' : ' hidden'}" data-install id="vp-install" type="button"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M8 11l4 4 4-4"/><path d="M5 20h14"/></svg> Install app</button>
     <div class="vp-user-card">
     <div class="vp-avatar">V</div>
     <div class="vp-user-details"><strong id="vp-user-name">Demo mode</strong><small id="vp-user-email">AI sign-in required</small></div>
     <button class="vp-auth-action" id="vp-auth-action" type="button">Sign in</button>
-    <button class="vp-gear" data-target="#/settings" aria-label="Settings">⚙</button>
+    <button class="vp-gear" data-target="#/settings" aria-label="Settings"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/></svg></button>
     </div>
   </div>
 `;
@@ -758,6 +754,8 @@ const ICON = {
   trash: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/></svg>',
   chevron: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></svg>'
 };
+
+const SI = {"profile": "<svg width=\"22\" height=\"22\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><circle cx=\"12\" cy=\"8\" r=\"4\"/><path d=\"M4 21a8 8 0 0 1 16 0\"/></svg>", "usage": "<svg width=\"22\" height=\"22\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M5 20V10M12 20V4M19 20v-7\"/></svg>", "preferences": "<svg width=\"22\" height=\"22\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M4 7h10M18 7h2M4 17h2M10 17h10\"/><circle cx=\"16\" cy=\"7\" r=\"2\"/><circle cx=\"8\" cy=\"17\" r=\"2\"/></svg>", "capabilities": "<svg width=\"22\" height=\"22\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8Z\"/><path d=\"M19 15l.7 2 2 .7-2 .7-.7 2-.7-2-2-.7 2-.7Z\"/></svg>", "permissions": "<svg width=\"22\" height=\"22\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><rect x=\"5\" y=\"11\" width=\"14\" height=\"10\" rx=\"2\"/><path d=\"M8 11V8a4 4 0 0 1 8 0v3\"/></svg>", "voice": "<svg width=\"22\" height=\"22\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M4 9.5v5h4l5 4v-13l-5 4H4Z\"/><path d=\"M16.5 9a4 4 0 0 1 0 6M19 6.5a8 8 0 0 1 0 11\"/></svg>", "haptics": "<svg width=\"22\" height=\"22\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><rect x=\"8\" y=\"3\" width=\"8\" height=\"18\" rx=\"2\"/><path d=\"M4 8v8M20 8v8\"/></svg>", "notifications": "<svg width=\"22\" height=\"22\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M6 16v-5a6 6 0 0 1 12 0v5l2 2H4Z\"/><path d=\"M10 21h4\"/></svg>", "focus": "<svg width=\"22\" height=\"22\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><circle cx=\"12\" cy=\"13\" r=\"8\"/><path d=\"M12 9v4l3 2M9 3h6\"/></svg>", "privacy": "<svg width=\"22\" height=\"22\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6Z\"/></svg>", "sharing": "<svg width=\"22\" height=\"22\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M12 15V4M8 8l4-4 4 4\"/><path d=\"M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6\"/></svg>", "download": "<svg width=\"22\" height=\"22\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M12 4v11M8 11l4 4 4-4\"/><path d=\"M5 20h14\"/></svg>", "trash": "<svg width=\"22\" height=\"22\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3\"/></svg>", "warn": "<svg width=\"22\" height=\"22\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M12 4 2.5 20h19Z\"/><path d=\"M12 10v4M12 17v.5\"/></svg>", "phone": "<svg width=\"22\" height=\"22\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><rect x=\"7\" y=\"2.5\" width=\"10\" height=\"19\" rx=\"2.5\"/><path d=\"M11 18h2\"/></svg>", "chat": "<svg width=\"22\" height=\"22\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M4 5h16v11H9l-5 4Z\"/></svg>", "logout": "<svg width=\"22\" height=\"22\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M10 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h4M15 8l4 4-4 4M19 12H9\"/></svg>", "login": "<svg width=\"22\" height=\"22\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M14 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4M10 8l4 4-4 4M14 12H4\"/></svg>", "gear": "<svg width=\"22\" height=\"22\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><circle cx=\"12\" cy=\"12\" r=\"3\"/><path d=\"M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1\"/></svg>", "play": "<svg width=\"18\" height=\"18\" viewBox=\"0 0 24 24\" fill=\"currentColor\" stroke=\"none\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M8 5v14l11-7Z\"/></svg>", "dl_small": "<svg width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M12 4v11M8 11l4 4 4-4\"/><path d=\"M5 20h14\"/></svg>"};
 
 function haptic(ms = 10) {
   if (appState.settings.haptics === false) return;
@@ -1310,7 +1308,7 @@ window.VP = {
       const media = flatMedia();
       const attachedNames = appState.attachments.map((item) => item.name);
       const question = cleaned || 'Analyze the attached file(s) and explain or solve what is in them.';
-      const shown = attachedNames.length ? `📎 ${attachedNames.join(', ')}\n${cleaned}`.trim() : cleaned;
+      const shown = attachedNames.length ? `Attached: ${attachedNames.join(', ')}\n${cleaned}`.trim() : cleaned;
       appState.pending = { message: shown };
       renderChatHistory(); // show my message instantly + blinking logo while the AI thinks
       let result;
@@ -1511,19 +1509,18 @@ checkFocusDone();
 
 // ---------- settings pages (list like a phone settings screen, each row opens its own page) ----------
 const SETTING_ROWS = [
-  { key: 'profile', icon: '👤', title: 'Profile' },
-  { key: 'usage', icon: '📊', title: 'Usage & plan' },
-  { key: 'preferences', icon: '🎚️', title: 'Preferences' },
-  { key: 'capabilities', icon: '✨', title: 'Capabilities' },
-  { key: 'permissions', icon: '🔐', title: 'Permissions' },
-  { key: 'theme', icon: '🌓', title: 'Color mode' },
+  { key: 'profile', icon: SI.profile, title: 'Profile' },
+  { key: 'usage', icon: SI.usage, title: 'Usage & plan' },
+  { key: 'preferences', icon: SI.preferences, title: 'Preferences' },
+  { key: 'capabilities', icon: SI.capabilities, title: 'Capabilities' },
+  { key: 'permissions', icon: SI.permissions, title: 'Permissions' },
   { key: 'font', icon: 'Aa', title: 'Font style' },
-  { key: 'voice', icon: '🔊', title: 'Voice' },
-  { key: 'haptics', icon: '📳', title: 'Haptic feedback', toggle: true },
-  { key: 'notifications', icon: '🔔', title: 'Notifications' },
-  { key: 'focus', icon: '⏱️', title: 'Time & focus' },
-  { key: 'privacy', icon: '🛡️', title: 'Privacy & data' },
-  { key: 'sharing', icon: '📤', title: 'Sharing' }
+  { key: 'voice', icon: SI.voice, title: 'Voice' },
+  { key: 'haptics', icon: SI.haptics, title: 'Haptic feedback', toggle: true },
+  { key: 'notifications', icon: SI.notifications, title: 'Notifications' },
+  { key: 'focus', icon: SI.focus, title: 'Time & focus' },
+  { key: 'privacy', icon: SI.privacy, title: 'Privacy & data' },
+  { key: 'sharing', icon: SI.sharing, title: 'Sharing' }
 ];
 const CAPABILITY_TOGGLES = [
   ['readLinks', 'Read links', 'Open web pages and YouTube links you paste'],
@@ -1531,7 +1528,6 @@ const CAPABILITY_TOGGLES = [
   ['msgActions', 'Copy & speaker buttons', 'Show them under every message'],
   ['autoSpeak', 'Read answers aloud', 'Speak each new answer automatically']
 ];
-const THEME_LABEL = { system: 'System', light: 'Light', dark: 'Dark' };
 const FONT_LABEL = { default: 'Default', system: 'System', serif: 'Serif' };
 
 function settingValue(key) {
@@ -1541,7 +1537,6 @@ function settingValue(key) {
     case 'usage': return appState.usage ? `${appState.usage.used}/${appState.usage.limit} today` : 'Free plan';
     case 'preferences': return `${st.language} · ${st.length}`;
     case 'capabilities': return `${CAPABILITY_TOGGLES.filter(([k]) => st[k] !== false && (k !== 'autoSpeak' || st.autoSpeak)).length} enabled`;
-    case 'theme': return THEME_LABEL[st.theme] || 'System';
     case 'font': return FONT_LABEL[st.font] || 'Default';
     case 'voice': return st.voiceRate === '1' ? 'Normal speed' : `${st.voiceRate}x speed`;
     case 'notifications': return st.notifications ? 'On' : 'Off';
@@ -1569,8 +1564,8 @@ function settingsMainHTML() {
       : `<button type="button" class="vp-set-row" data-target="#/settings/${row.key}"><span class="vp-set-ic">${row.icon}</span><span class="vp-set-t"><strong>${row.title}</strong><small>${escapeHTML(settingValue(row.key))}</small></span>${ICON.chevron}</button>`).join('')}
     </div>
     <div class="vp-set-list">
-      ${appState.auth ? `<button type="button" class="vp-set-row danger" data-action="logout"><span class="vp-set-ic">⎋</span><span class="vp-set-t"><strong>Log out</strong></span></button>`
-        : `<button type="button" class="vp-set-row" data-target="#/auth"><span class="vp-set-ic">⎆</span><span class="vp-set-t"><strong>Sign in</strong></span></button>`}
+      ${appState.auth ? `<button type="button" class="vp-set-row danger" data-action="logout"><span class="vp-set-ic">${SI.logout}</span><span class="vp-set-t"><strong>Log out</strong></span></button>`
+        : `<button type="button" class="vp-set-row" data-target="#/auth"><span class="vp-set-ic">${SI.login}</span><span class="vp-set-t"><strong>Sign in</strong></span></button>`}
     </div>
   </div>`;
 }
@@ -1615,8 +1610,6 @@ function settingsPageHTML(key) {
       <div class="vp-perm"><span><strong>Notifications</strong><small id="perm-notif">Checking…</small></span><button type="button" class="vp-mini" data-action="perm-notif">Allow</button></div>
       <div class="vp-perm"><span><strong>Keep my data on this device</strong><small id="perm-store">Checking…</small></span><button type="button" class="vp-mini" data-action="perm-store">Allow</button></div>
     </div><div class="vp-plan-card"><small>If a permission is blocked, open the browser's site settings for this app and allow it there.</small></div>`;
-  } else if (key === 'theme') {
-    body = `<div class="vp-set-list">${['system', 'light', 'dark'].map((v) => choiceRow('theme', v, THEME_LABEL[v], st.theme, v === 'system' ? 'Follows your phone' : '')).join('')}</div>`;
   } else if (key === 'font') {
     body = `<div class="vp-set-list">${['default', 'system', 'serif'].map((v) => choiceRow('font', v, FONT_LABEL[v], st.font)).join('')}</div>
       <div class="vp-plan-card"><strong>Chat text size</strong></div>
@@ -1635,21 +1628,21 @@ function settingsPageHTML(key) {
     body = `<div class="vp-plan-card vp-focus"><strong id="vp-focus-time">${remaining > 0 ? '' : 'Study focus timer'}</strong>
       <small>${remaining > 0 ? 'Stay focused. You will be told when time is up.' : 'Pick a length and study without distractions.'}</small></div>
       ${remaining > 0 ? '<button class="vp-primary dark" type="button" data-action="focus-stop">Stop timer</button>'
-        : `<div class="vp-set-list">${[15, 25, 45, 60].map((m) => `<button type="button" class="vp-choice" data-action="focus-start" data-min="${m}"><span><strong>${m} minutes</strong></span><b>▶</b></button>`).join('')}</div>`}`;
+        : `<div class="vp-set-list">${[15, 25, 45, 60].map((m) => `<button type="button" class="vp-choice" data-action="focus-start" data-min="${m}"><span><strong>${m} minutes</strong></span><b>${SI.play}</b></button>`).join('')}</div>`}`;
   } else if (key === 'privacy') {
     body = `<div class="vp-plan-card"><small>Your chats, quizzes and content belong to you and are visible only to your account. Deleting is permanent.</small></div>
       <div class="vp-set-list">
-        <button type="button" class="vp-set-row" data-action="export-data"><span class="vp-set-ic">⬇️</span><span class="vp-set-t"><strong>Download my data</strong><small>Chats, quizzes and content as a file</small></span></button>
-        <button type="button" class="vp-set-row danger" data-action="delete-scope" data-scope="chats"><span class="vp-set-ic">🗑️</span><span class="vp-set-t"><strong>Delete all chats</strong></span></button>
-        <button type="button" class="vp-set-row danger" data-action="delete-scope" data-scope="quizzes"><span class="vp-set-ic">🗑️</span><span class="vp-set-t"><strong>Delete quiz history</strong></span></button>
-        <button type="button" class="vp-set-row danger" data-action="delete-scope" data-scope="contents"><span class="vp-set-ic">🗑️</span><span class="vp-set-t"><strong>Delete content history</strong></span></button>
-        <button type="button" class="vp-set-row danger" data-action="delete-scope" data-scope="everything"><span class="vp-set-ic">⚠️</span><span class="vp-set-t"><strong>Delete everything</strong></span></button>
+        <button type="button" class="vp-set-row" data-action="export-data"><span class="vp-set-ic">${SI.download}</span><span class="vp-set-t"><strong>Download my data</strong><small>Chats, quizzes and content as a file</small></span></button>
+        <button type="button" class="vp-set-row danger" data-action="delete-scope" data-scope="chats"><span class="vp-set-ic">${SI.trash}</span><span class="vp-set-t"><strong>Delete all chats</strong></span></button>
+        <button type="button" class="vp-set-row danger" data-action="delete-scope" data-scope="quizzes"><span class="vp-set-ic">${SI.trash}</span><span class="vp-set-t"><strong>Delete quiz history</strong></span></button>
+        <button type="button" class="vp-set-row danger" data-action="delete-scope" data-scope="contents"><span class="vp-set-ic">${SI.trash}</span><span class="vp-set-t"><strong>Delete content history</strong></span></button>
+        <button type="button" class="vp-set-row danger" data-action="delete-scope" data-scope="everything"><span class="vp-set-ic">${SI.warn}</span><span class="vp-set-t"><strong>Delete everything</strong></span></button>
       </div>`;
   } else if (key === 'sharing') {
     body = `<div class="vp-set-list">
-      <button type="button" class="vp-set-row" data-action="share-app"><span class="vp-set-ic">📱</span><span class="vp-set-t"><strong>Share VidPrep AI</strong><small>Send the app link to friends</small></span></button>
-      <button type="button" class="vp-set-row" data-action="share-chat"><span class="vp-set-ic">💬</span><span class="vp-set-t"><strong>Share current chat</strong><small>Send the open chat as text</small></span></button>
-      <button type="button" class="vp-set-row" data-action="install-app"><span class="vp-set-ic">⬇</span><span class="vp-set-t"><strong>Install app</strong><small>Add VidPrep AI to your home screen</small></span></button></div>`;
+      <button type="button" class="vp-set-row" data-action="share-app"><span class="vp-set-ic">${SI.phone}</span><span class="vp-set-t"><strong>Share VidPrep AI</strong><small>Send the app link to friends</small></span></button>
+      <button type="button" class="vp-set-row" data-action="share-chat"><span class="vp-set-ic">${SI.chat}</span><span class="vp-set-t"><strong>Share current chat</strong><small>Send the open chat as text</small></span></button>
+      <button type="button" class="vp-set-row" data-action="install-app"><span class="vp-set-ic">${SI.download}</span><span class="vp-set-t"><strong>Install app</strong><small>Add VidPrep AI to your home screen</small></span></button></div>`;
   }
   return `<div class="vp-screen-card vp-settings-page">${head(title)}${body}</div>`;
 }
