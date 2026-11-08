@@ -1,4 +1,5 @@
 :root {
+  color-scheme: light;
   --bg: #f1f1f1;
   --card: #ffffff;
   --ink: #141414;
@@ -582,7 +583,7 @@
 .vp-set-row, .vp-switch-row, .vp-choice, .vp-perm { display: flex; align-items: center; gap: 12px; width: 100%; padding: 14px 16px; border: 0; border-bottom: 1px solid var(--line); background: none; text-align: left; font: inherit; color: var(--ink); position: relative; }
 .vp-set-list > :last-child { border-bottom: 0; }
 .vp-set-row:active, .vp-choice:active { background: var(--soft); }
-.vp-set-ic { width: 28px; text-align: center; font-size: 19px; font-weight: 800; flex: 0 0 auto; }
+.vp-set-ic { width: 28px; text-align: center; font-size: 19px; font-weight: 800; flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center; }
 .vp-set-t, .vp-switch-row > span, .vp-choice > span, .vp-perm > span { flex: 1; min-width: 0; }
 .vp-set-row strong, .vp-switch-row strong, .vp-choice strong, .vp-perm strong { font-weight: 700; font-size: 16px; }
 .vp-set-row svg { color: var(--mute); flex: 0 0 auto; }
@@ -600,32 +601,6 @@ input.vp-switch:checked ~ i::after { transform: translateX(20px); }
 .vp-settings-card { background: var(--card); border: 1px solid var(--line); border-radius: 20px; padding: 16px; display: grid; gap: 12px; }
 .vp-settings-card select { color: var(--ink); }
 
-/* ---------- dark mode ---------- */
-:root[data-theme="dark"] { color-scheme: dark; --bg: #121212; --card: #1e1e1e; --ink: #f1f1f1; --mute: #9b9b9b; --line: #333333; --soft: #262626; --ok-bg: #12372a; --bad-bg: #3b1d1d; }
-:root[data-theme="dark"] .ib:active { background: #2a2a2a; }
-:root[data-theme="dark"] .item:active, :root[data-theme="dark"] .item.on { background: #2a2a2a; }
-:root[data-theme="dark"] .menu { box-shadow: 0 14px 44px rgba(0,0,0,.6); }
-:root[data-theme="dark"] .rb, :root[data-theme="dark"] .chip { background: var(--card); border-color: var(--line); }
-:root[data-theme="dark"] .send { background: #f1f1f1; color: #111; }
-:root[data-theme="dark"] .toast { background: #f1f1f1; color: #111; }
-:root[data-theme="dark"] textarea::placeholder { color: #8a8a8a; }
-:root[data-theme="dark"] .wm, :root[data-theme="dark"] #vp-splash img, :root[data-theme="dark"] .vp-thinking img, :root[data-theme="dark"] #vp-generating img, :root[data-theme="dark"] .vp-gate-brand img { mix-blend-mode: normal; }
-:root[data-theme="dark"] .wm { opacity: .2; }
-:root[data-theme="dark"] .vp-chat-row.active, :root[data-theme="dark"] .vp-chat-item.active { background: #2a2a2a; }
-:root[data-theme="dark"] .vp-user-card, :root[data-theme="dark"] .vp-drawer-panel { background: var(--card); color: var(--ink); }
-:root[data-theme="dark"] .vp-chip, :root[data-theme="dark"] .vp-chip img, :root[data-theme="dark"] .vp-chip .ic { background: var(--soft); color: var(--ink); }
-:root[data-theme="dark"] .vp-install { background: var(--card); border-color: #444; }
-:root[data-theme="dark"] .vp-md code { background: #2c2c2c; }
-:root[data-theme="dark"] .vp-md blockquote { border-left-color: #555; color: #bbb; }
-:root[data-theme="dark"] .vp-md a { color: #7db2ff; }
-:root[data-theme="dark"] #vp-generating { background: rgba(18,18,18,.85); }
-:root[data-theme="dark"] .vp-primary { background: #f1f1f1; color: #111; }
-:root[data-theme="dark"] .vp-primary.dark { background: var(--soft); color: var(--ink); }
-:root[data-theme="dark"] .vp-step.active { background: #f1f1f1; color: #111; }
-:root[data-theme="dark"] .vp-screen-layer { background: rgba(0,0,0,.5); }
-:root[data-theme="dark"] .vp-screen-layer.full { background: var(--bg); }
-:root[data-theme="dark"] .vp-mini, :root[data-theme="dark"] .vp-pill { background: #f1f1f1; color: #111; }
-:root[data-theme="dark"] .vp-library-pop, :root[data-theme="dark"] .vp-screen-card { background: var(--card); color: var(--ink); }
-:root[data-theme="dark"] .vp-screen-layer.full .vp-screen-card { background: var(--bg); }
-:root[data-theme="dark"] .vp-gate .vp-screen-card { background: transparent; }
-:root[data-theme="dark"] .vp-search-box input, :root[data-theme="dark"] input, :root[data-theme="dark"] select { background: var(--soft); color: var(--ink); border-color: var(--line); }
+.vp-install { display: flex; align-items: center; justify-content: center; gap: 8px; }
+.vp-gear { display: inline-flex; align-items: center; justify-content: center; }
+.vp-choice b { display: inline-flex; align-items: center; }
