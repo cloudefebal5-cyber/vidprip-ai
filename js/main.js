@@ -718,6 +718,7 @@ const libraryPop = document.createElement('div');
 libraryPop.className = 'vp-library-pop hidden';
 libraryPop.innerHTML = `
   <div class="vp-pop-head">Library</div>
+  <button class="vp-pop-item" data-target="#/store">AI Store</button>
   <button class="vp-pop-item" data-target="#/library/quizzes">Quiz history</button>
   <button class="vp-pop-item" data-target="#/library/content">Content history</button>
   <button class="vp-pop-item" data-target="#/library/saved">Saved</button>
@@ -1791,6 +1792,62 @@ screenLayer.addEventListener('click', (event) => {
   }
 }, true);
 
+// ---------- AI Store: browse AI apps, each opens its real Google Play page ----------
+const PLAY = (id, q) => (id ? `https://play.google.com/store/apps/details?id=${id}` : `https://play.google.com/store/search?q=${encodeURIComponent(q)}&c=apps`);
+const STORE_TOOLS = [
+  { id: 'claude', name: 'Claude', by: 'Anthropic', color: '#D97757', tag: 'AI assistant for writing, analysis and code', about: 'Claude is an AI assistant that helps you write, summarize, analyze documents, solve problems and write code. It handles long files and gives careful, detailed answers.', good: ['Long documents and PDFs', 'Writing and editing', 'Coding help'], url: PLAY('com.anthropic.claude') },
+  { id: 'gemini', name: 'Gemini', by: 'Google', color: '#4285F4', tag: 'Google\'s AI assistant', about: 'Gemini is Google\'s AI assistant. Chat, ask questions, create images and get help across your Google apps.', good: ['Everyday questions', 'Image creation', 'Works with Google apps'], url: PLAY('com.google.android.apps.bard') },
+  { id: 'chatgpt', name: 'ChatGPT', by: 'OpenAI', color: '#10A37F', tag: 'Chat, write, code and create images', about: 'ChatGPT answers questions, writes and edits text, helps with code and can talk to you using voice.', good: ['Answers and explanations', 'Writing and coding', 'Voice conversations'], url: PLAY('com.openai.chatgpt') },
+  { id: 'perplexity', name: 'Perplexity', by: 'Perplexity AI', color: '#20808D', tag: 'AI search with sources', about: 'Perplexity is an AI search app. It answers your question in plain language and shows the sources it used.', good: ['Research with sources', 'Quick fact checking', 'Latest information'], url: PLAY('ai.perplexity.app.android') },
+  { id: 'deepseek', name: 'DeepSeek', by: 'DeepSeek', color: '#4D6BFE', tag: 'Free AI chat with strong reasoning', about: 'DeepSeek is an AI chat assistant known for step-by-step reasoning, maths and coding help.', good: ['Reasoning and maths', 'Coding help', 'General chat'], url: PLAY('com.deepseek.chat') },
+  { id: 'vn', name: 'VN', by: 'VN Video Editor', color: '#1b1b1b', tag: 'Free video editor', about: 'VN is a free video editor with a multi-track timeline, effects, music and templates. A great fit for making shorts and reels.', good: ['Shorts and reels', 'Multi-track timeline', 'Templates and effects'], url: PLAY('com.frontrow.vlog') },
+  { id: 'grok', name: 'Grok', by: 'xAI', color: '#1b1b1b', tag: 'AI assistant from xAI', about: 'Grok is the AI assistant from xAI. It chats, answers questions and can use current information from X.', good: ['Current topics', 'General chat', 'Image creation'], url: PLAY('ai.x.grok') },
+  { id: 'copilot', name: 'Copilot', by: 'Microsoft', color: '#7B61FF', tag: 'Microsoft\'s AI companion', about: 'Copilot is Microsoft\'s AI companion for chat, search, writing and creating images.', good: ['Chat and search', 'Writing help', 'Image creation'], url: PLAY('com.microsoft.copilot') },
+  { id: 'ai-studio', name: 'AI Studio', by: 'Google', color: '#1A73E8', tag: 'Try Gemini and build with prompts', about: 'Google AI Studio lets you try Gemini models and build apps by describing what you want. The button opens a Play Store search so you can pick the right listing.', good: ['Try Gemini models', 'Build apps from prompts', 'Test prompts'], url: PLAY('', 'Google AI Studio') },
+  { id: 'nova', name: 'Nova', by: 'AI assistant app', color: '#2b2b2b', tag: 'AI assistant for chat and writing', about: 'Nova is an AI assistant app for chat and writing help. The button opens a Play Store search so you can pick the right listing.', good: ['Chat', 'Writing help', 'Quick answers'], url: PLAY('', 'Nova AI') },
+  { id: 'lovable', name: 'Lovable', by: 'Lovable', color: '#FF4F6D', tag: 'Build apps by chatting', about: 'Lovable builds apps and websites from a plain description. Tell it what you want and it creates it. The button opens a Play Store search so you can pick the right listing.', good: ['Websites and apps', 'No coding needed', 'Quick prototypes'], url: PLAY('', 'Lovable') },
+  { id: 'canva', name: 'Canva', by: 'Canva', color: '#00A5B5', tag: 'Design with AI tools', about: 'Canva helps you design posters, thumbnails, presentations and videos, with AI tools to speed things up.', good: ['Thumbnails and posters', 'Presentations', 'Video editing'], url: PLAY('com.canva.editor') },
+  { id: 'assistant', name: 'Assistant', by: 'Google', color: '#4285F4', tag: 'Google Assistant', about: 'Google Assistant helps with voice commands, reminders, timers, calls and smart home control.', good: ['Voice commands', 'Reminders and timers', 'Smart home'], url: PLAY('com.google.android.apps.googleassistant') },
+  { id: 'flow', name: 'Flow', by: 'Google', color: '#6B4EFF', tag: 'AI video creation', about: 'Flow is Google\'s AI tool for making video clips from prompts. The button opens a Play Store search so you can pick the right listing.', good: ['Video from prompts', 'Short clips', 'Creative ideas'], url: PLAY('', 'Google Flow') },
+  { id: 'replit', name: 'Replit', by: 'Replit', color: '#F26207', tag: 'Build and run code from your phone', about: 'Replit lets you write, run and publish code from your phone, with AI that helps you build apps.', good: ['Coding on mobile', 'AI coding help', 'Publish projects'], url: PLAY('com.replit.app') }
+];
+const SEARCH_ICON = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>';
+const storeTile = (tool, big) => `<span class="vp-store-tile${big ? ' big' : ''}" style="background:${tool.color}">${escapeHTML(tool.name.trim().charAt(0).toUpperCase())}</span>`;
+
+function renderStore(id) {
+  screenLayer.className = 'vp-screen-layer full';
+  screenLayer.scrollTop = 0;
+  const tool = STORE_TOOLS.find((item) => item.id === id);
+  if (id && tool) {
+    screenLayer.innerHTML = `<div class="vp-screen-card vp-store-page">
+      <div class="vp-screen-head">${backBtn('#/store')}<h2>${escapeHTML(tool.name)}</h2></div>
+      <div class="vp-store-hero">${storeTile(tool, true)}<div><strong>${escapeHTML(tool.name)}</strong><small>${escapeHTML(tool.by)}</small></div></div>
+      <a class="vp-primary vp-store-install" href="${tool.url}" target="_blank" rel="noopener noreferrer">${SI.dl_small} Install on Google Play</a>
+      <div class="vp-plan-card"><strong>About</strong><small>${escapeHTML(tool.about)}</small></div>
+      <div class="vp-plan-card"><strong>Good for</strong>${tool.good.map((g) => `<small>${escapeHTML(g)}</small>`).join('')}</div>
+      <div class="vp-plan-card"><small>The install happens in Google Play. VidPrep AI only opens the app's Play Store page for you.</small></div>
+    </div>`;
+    return;
+  }
+  screenLayer.innerHTML = `<div class="vp-screen-card vp-store-page">
+    <div class="vp-screen-head"><button class="vp-back" data-close="true" aria-label="Back">←</button><h2>AI Store</h2></div>
+    <label class="vp-search-box vp-store-search">${SEARCH_ICON}<input id="vp-store-search" type="search" placeholder="Search AI tools" autocomplete="off"></label>
+    <div class="vp-set-list" id="vp-store-list">${STORE_TOOLS.map((t) => `<button type="button" class="vp-set-row" data-store-name="${escapeHTML((t.name + ' ' + t.by + ' ' + t.tag).toLowerCase())}" data-target="#/store/${t.id}">${storeTile(t)}<span class="vp-set-t"><strong>${escapeHTML(t.name)}</strong><small>${escapeHTML(t.tag)}</small></span>${ICON.chevron}</button>`).join('')}</div>
+    <div class="vp-plan-card hidden" id="vp-store-empty"><small>No AI tool found. Try another name.</small></div>
+  </div>`;
+}
+screenLayer.addEventListener('input', (event) => {
+  if (event.target.id !== 'vp-store-search') return;
+  const q = event.target.value.trim().toLowerCase();
+  let shown = 0;
+  screenLayer.querySelectorAll('[data-store-name]').forEach((row) => {
+    const match = !q || row.dataset.storeName.includes(q);
+    row.style.display = match ? '' : 'none';
+    if (match) shown += 1;
+  });
+  document.getElementById('vp-store-empty')?.classList.toggle('hidden', shown > 0);
+});
+
 function bindHashRoutes() {
   if (gateNeeded()) {
     renderAuthScreen(appState.authMode || 'signin', true);
@@ -1801,6 +1858,8 @@ function bindHashRoutes() {
     renderAuthScreen();
   } else if (hash.startsWith('#/settings')) {
     renderSettings(hash.split('/')[2] || '');
+  } else if (hash.startsWith('#/store')) {
+    renderStore(hash.split('/')[2] || '');
   } else if (hash.startsWith('#/library/')) {
     screenLayer.className = 'vp-screen-layer';
     const type = hash.split('/').filter(Boolean).pop();
