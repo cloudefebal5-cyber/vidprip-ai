@@ -165,20 +165,22 @@ function escapeHTML(value) {
 function updateUserDisplay() {
   const userName = document.getElementById('vp-user-name');
   const userEmail = document.getElementById('vp-user-email');
-  const authAction = document.getElementById('vp-auth-action');
+  const userLeft = document.getElementById('vp-user-left');
+  const userAvatar = document.getElementById('vp-avatar');
   const usageDisplay = document.querySelector('.vp-usage-mini strong');
-  if (!userName || !userEmail || !authAction) return;
+  if (!userName || !userEmail) return;
 
+  const dailyLimit = appState.usage?.limit || appState.apiConfig?.dailyRequestLimit || 20;
+  const requestsLeft = appState.usage ? Math.max(0, appState.usage.limit - appState.usage.used) : dailyLimit;
+  if (userLeft) userLeft.textContent = String(requestsLeft);
+  userEmail.textContent = 'Free Plan';
   if (appState.auth?.user) {
-    userName.textContent = appState.auth.user.email || 'Signed in';
-    userEmail.textContent = appState.usage
-      ? `${appState.usage.used}/${appState.usage.limit} AI requests used today`
-      : `Up to ${appState.apiConfig?.dailyRequestLimit || 20} AI requests/day`;
-    authAction.textContent = 'Sign out';
+    const label = appState.auth.user.email || 'Signed in';
+    userName.textContent = label;
+    if (userAvatar) userAvatar.textContent = label.charAt(0).toUpperCase();
   } else {
-    userName.textContent = appState.apiConfig?.supabaseConfigured ? 'Guest' : 'Demo mode';
-    userEmail.textContent = appState.apiConfig?.supabaseConfigured ? 'Sign in to use AI' : 'AI sign-in required';
-    authAction.textContent = 'Sign in';
+    userName.textContent = 'Log In';
+    if (userAvatar) userAvatar.innerHTML = '<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="3.6"/><path d="M5 20c.8-3.6 3.6-5.4 7-5.4s6.2 1.8 7 5.4"/></svg>';
   }
   if (usageDisplay) {
     usageDisplay.textContent = appState.usage
@@ -481,19 +483,45 @@ drawer.className = 'vp-drawer hidden';
 drawer.innerHTML = `
   <div class="vp-drawer-backdrop"></div>
   <div class="vp-drawer-panel">
-    <div class="vp-drawer-head">
-      <div class="vp-brand"><img class="vp-brand-logo" src="assets/vidprep-ai-mark.png" alt=""><span>VidPrep AI</span></div>
-      <button class="vp-close" aria-label="Close">✕</button>
+    <div class="vp-dr-top">
+      <div class="vp-dr-searchrow">
+        <label class="vp-dr-search">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+          <input id="vpSearch" type="search" placeholder="Search" autocomplete="off" />
+        </label>
+        <button class="vp-close" aria-label="Close"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+      </div>
+      <button class="vp-dr-item" id="vp-new-chat" type="button">
+        <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4H8a4 4 0 0 0-4 4v8a4 4 0 0 0 4 4h8a4 4 0 0 0 4-4v-4"/><path d="M19.4 3.6a1.9 1.9 0 0 1 0 2.7L12 13.7 8.6 14.4l.7-3.4 7.4-7.4a1.9 1.9 0 0 1 2.7 0Z"/></svg>
+        <span>New Chat</span>
+      </button>
+      <button class="vp-dr-item" type="button" data-target="#/store">
+        <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="3.5" width="7" height="7" rx="2.2"/><rect x="13.5" y="3.5" width="7" height="7" rx="2.2"/><rect x="3.5" y="13.5" width="7" height="7" rx="2.2"/><rect x="13.5" y="13.5" width="7" height="7" rx="2.2"/></svg>
+        <span>AI Store</span>
+      </button>
+      <button class="vp-dr-item" type="button" data-target="#/library/saved">
+        <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2.2"/><circle cx="9" cy="17" r="2.2"/></svg>
+        <span>Library</span>
+      </button>
     </div>
-    <button class="vp-new-chat" id="vp-new-chat">New chat</button>
-    <div class="vp-search-box"><input id="vpSearch" placeholder="Search chats" /></div>
-    <div class="vp-chat-groups"></div>
-    <button class="vp-install${deferredInstall ? '' : ' hidden'}" data-install id="vp-install" type="button"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M8 11l4 4 4-4"/><path d="M5 20h14"/></svg> Install app</button>
+    <div class="vp-dr-scroll">
+      <div class="vp-pro">
+        <svg class="vp-pro-logo" width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true"><path d="M12 2.8 20 7.4v9.2l-8 4.6-8-4.6V7.4Z"/><path d="M12 2.8v9.4m0 0 8-4.8m-8 4.8-8-4.8m8 4.8v9"/></svg>
+        <div class="vp-pro-text"><strong>Get PRO Access</strong><small>Upgrade for higher limits</small></div>
+        <button class="vp-pro-btn" type="button" data-target="#/settings/usage">Upgrade now</button>
+      </div>
+      <div class="vp-dr-sec"><h3>Media</h3><button type="button" class="vp-more-link" data-target="#/library/saved">More <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button></div>
+      <div class="vp-media-row" id="vp-media-row"></div>
+      <div class="vp-dr-sec"><h3>Chat History</h3></div>
+      <div class="vp-chat-groups"></div>
+      <button class="vp-install${deferredInstall ? '' : ' hidden'}" data-install id="vp-install" type="button"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M8 11l4 4 4-4"/><path d="M5 20h14"/></svg> Install app</button>
+    </div>
     <div class="vp-user-card">
-    <div class="vp-avatar">V</div>
-    <div class="vp-user-details"><strong id="vp-user-name">Demo mode</strong><small id="vp-user-email">AI sign-in required</small></div>
-    <button class="vp-auth-action" id="vp-auth-action" type="button">Sign in</button>
-    <button class="vp-gear" data-target="#/settings" aria-label="Settings"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/></svg></button>
+      <button class="vp-user-main" id="vp-auth-action" type="button">
+        <span class="vp-avatar" id="vp-avatar"></span>
+        <span class="vp-user-details"><strong id="vp-user-name">Log In</strong><small><span id="vp-user-email">Free Plan</span><span class="vp-credit"><i></i><b id="vp-user-left">20</b></span></small></span>
+      </button>
+      <button class="vp-gear" data-target="#/settings" aria-label="Settings"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.9.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.9.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.9-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.9V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z"/></svg></button>
     </div>
   </div>
 `;
@@ -513,12 +541,10 @@ if (newChatButton) {
 
 const authAction = document.getElementById('vp-auth-action');
 authAction.addEventListener('click', () => {
-  if (appState.auth) {
-    signOut();
-    return;
-  }
-  location.hash = '#/auth';
+  // Signed in: open Settings (Sign out lives there). Signed out: open Log In.
+  location.hash = appState.auth ? '#/settings' : '#/auth';
   bindHashRoutes();
+  drawer.classList.add('hidden');
 });
 
 const attachButton = document.querySelector('[aria-label="Attach"]');
@@ -996,9 +1022,38 @@ function hideGenerating() {
   document.getElementById('vp-generating')?.remove();
 }
 
+function chatDateLabel(value) {
+  const date = value ? new Date(value) : null;
+  if (!date || Number.isNaN(date.getTime())) return 'Today';
+  const startOfDay = (d) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+  const days = Math.round((startOfDay(new Date()) - startOfDay(date)) / 86400000);
+  if (days <= 0) return 'Today';
+  if (days === 1) return 'Yesterday';
+  return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+}
+
+function updateDrawerMedia() {
+  const row = drawer.querySelector('#vp-media-row');
+  if (!row) return;
+  const quizzes = readStorage('vp_quizzes', []).map((item) => ({ ...item, isContent: false }));
+  const contents = readStorage('vp_contents', []).map((item) => ({ ...item, isContent: true }));
+  const items = [...contents, ...quizzes].slice(0, 6);
+  if (!items.length) {
+    row.innerHTML = '<span class="vp-media-tile empty" aria-hidden="true"></span>';
+    return;
+  }
+  row.innerHTML = items.map((item) => `
+    <button type="button" class="vp-media-tile" data-target="#/${item.isContent ? 'content' : 'quiz'}/${escapeHTML(item.id)}">
+      <img src="assets/vidprep-ai-mark.png" alt="">
+      <small>${escapeHTML(clampText(item.title || (item.isContent ? 'Content' : 'Quiz')))}</small>
+    </button>
+  `).join('');
+}
+
 function updateDrawer(query = '') {
   const groupsEl = drawer.querySelector('.vp-chat-groups');
   const normalizedQuery = query.trim().toLowerCase();
+  updateDrawerMedia();
   const chats = appState.chats.filter((chat) => !normalizedQuery || (chat.message || '').toLowerCase().includes(normalizedQuery));
   if (!chats.length) {
     groupsEl.innerHTML = '<div class="vp-empty-state">No chats</div>';
@@ -1007,7 +1062,8 @@ function updateDrawer(query = '') {
   groupsEl.innerHTML = chats.map((chat) => `
     <div class="vp-chat-row ${chat.id === appState.activeChatId ? 'active' : ''}">
       <button class="vp-chat-item ${chat.id === appState.activeChatId ? 'active' : ''}" data-chat-id="${escapeHTML(chat.id)}">
-        <span>${escapeHTML(clampText(chat.message || 'Untitled chat'))}</span>
+        <span class="vp-ci-ic"><img src="assets/vidprep-ai-mark.png" alt=""></span>
+        <span class="vp-ci-tx"><b>${escapeHTML(clampText(chat.message || 'Untitled chat'))}</b><small>${escapeHTML(chatDateLabel(chat.createdAt))}</small></span>
       </button>
       <button class="vp-chat-del" type="button" data-del-chat="${escapeHTML(chat.id)}" aria-label="Delete chat">${ICON.trash}</button>
     </div>
