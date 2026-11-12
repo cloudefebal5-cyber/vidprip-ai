@@ -240,7 +240,7 @@ async function requestAI(path, payload) {
     if (payload.image || payload.attachments?.length) throw new Error('Photo/file analysis needs the live Vercel API and Gemini keys.');
     return { demo: true, reason: 'Local demo mode: start the Vercel API and configure services for live AI.' };
   }
-  if ((payload.image || payload.attachments?.length) && !config.providersConfigured?.some((name) => ['gemini', 'groq', 'openrouter'].includes(name))) {
+  if ((payload.image || payload.attachments?.length) && !config.providersConfigured?.some((name) => ['gemini', 'groq'].includes(name))) {
     throw new Error('Configure a Gemini or Groq API key to analyze photos and files.');
   }
   if (!config.providersConfigured?.length) {
