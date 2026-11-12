@@ -2232,3 +2232,287 @@ textarea.addEventListener('keydown', (event) => {
     void sendCurrentMessage();
   }
 });
+
+
+// =====================  Voice assistant (full-screen, ChatGPT-style)  =====================
+(() => {
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  const waveButton = document.getElementById('vp-wave');
+  if (!waveButton) return;
+  const isAndroid = /Android/i.test(navigator.userAgent);
+  const MIC = '<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a3 3 0 0 1 3 3v6a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3Z"/><path d="M19 11a7 7 0 0 1-14 0M12 18v3"/></svg>';
+  const MIC_OFF = '<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 9.3V6a3 3 0 0 0-5.9-.8M9 9v3a3 3 0 0 0 4.6 2.5"/><path d="M19 11a7 7 0 0 1-1.2 3.9M5 11a7 7 0 0 0 11.1 5.7M12 18v3M3 3l18 18"/></svg>';
+  let overlay = null;
+  let S = null;
+
+  const caption = (text) => { if (overlay) overlay.querySelector('.vp-voice-cap').textContent = text || ''; };
+  const setState = (state) => {
+    if (!S || !overlay) return;
+    S.state = state;
+    overlay.className = `vp-voice st-${state}`;
+    const texts = { listening: 'Listening…', thinking: 'Thinking…', speaking: '', idle: 'Tap the circle to talk', muted: 'Microphone is muted' };
+    if (state !== 'listening' || !S.heard) caption(texts[state] || '');
+  };
+
+  function startAnalyser() {
+    if (isAndroid || !navigator.mediaDevices?.getUserMedia) return; // on Android the recognizer needs the mic for itself
+    navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } }).then((stream) => {
+      if (!S || !S.alive) { stream.getTracks().forEach((track) => track.stop()); return; }
+      const Ctx = window.AudioContext || window.webkitAudioContext;
+      const ctx = new Ctx();
+      const analyser = ctx.createAnalyser();
+      analyser.fftSize = 512;
+      ctx.createMediaStreamSource(stream).connect(analyser);
+      S.audio = { stream, ctx, analyser, data: new Uint8Array(analyser.fftSize) };
+    }).catch(() => { /* orb falls back to the simulated movement */ });
+  }
+
+  function micLevel() {
+    const a = S.audio;
+    if (!a) return null;
+    a.analyser.getByteTimeDomainData(a.data);
+    let sum = 0;
+    for (let i = 0; i < a.data.length; i += 1) { const v = (a.data[i] - 128) / 128; sum += v * v; }
+    return Math.sqrt(sum / a.data.length);
+  }
+
+  function animate() {
+    if (!S || !S.alive) return;
+    const t = performance.now() / 1000;
+    let target = 0.04;
+    if (S.state === 'listening') {
+      const level = micLevel();
+      target = level !== null ? Math.min(1, level * 7) : S.bump * 0.85 + 0.05 * (Math.sin(t * 1.7) + 1);
+    } else if (S.state === 'speaking') {
+      target = 0.22 + 0.22 * (Math.sin(t * 7.3) * 0.5 + 0.5) * (Math.sin(t * 2.1 + 1) * 0.5 + 0.5) + S.bump * 0.45;
+    } else if (S.state === 'thinking') {
+      target = 0.1 + 0.08 * Math.sin(t * 2.2);
+    }
+    S.bump *= 0.9;
+    S.lvl += (target - S.lvl) * 0.2;
+    overlay.style.setProperty('--lvl', Math.max(0, S.lvl).toFixed(3));
+    S.raf = requestAnimationFrame(animate);
+  }
+
+  function stopRecognition() {
+    const rec = S?.rec;
+    if (!rec) return;
+    S.rec = null;
+    try { rec.abort(); } catch (error) { /* ignore */ }
+  }
+
+  function listen() {
+    if (!S || !S.alive || S.busy) return;
+    if (S.muted) { setState('muted'); return; }
+    if (S.rec) return;
+    S.heard = false;
+    setState('listening');
+    const rec = new SR();
+    S.rec = rec;
+    rec.lang = speechLang('');
+    rec.interimResults = true;
+    rec.continuous = false;
+    rec.maxAlternatives = 1;
+    let finalText = '';
+    let interim = '';
+    rec.onspeechstart = () => { S.bump = 1; };
+    rec.onresult = (event) => {
+      interim = '';
+      for (let i = event.resultIndex; i < event.results.length; i += 1) {
+        const piece = event.results[i][0].transcript;
+        if (event.results[i].isFinal) finalText += piece; else interim += piece;
+      }
+      S.bump = 1;
+      S.heard = true;
+      caption((finalText + ' ' + interim).trim());
+    };
+    rec.onerror = (event) => {
+      if (event.error === 'not-allowed' || event.error === 'service-not-allowed') {
+        window.VP.say('Allow microphone access to use the voice assistant.');
+        close();
+      } else if (event.error === 'network') {
+        S.netError = true;
+      }
+    };
+    rec.onend = () => {
+      if (!S || S.rec !== rec) return;
+      S.rec = null;
+      if (!S.alive || S.busy || S.muted) return;
+      const text = (finalText || interim).trim();
+      if (text) { S.silent = 0; void handleTurn(text); return; }
+      if (S.netError) { S.netError = false; caption('No internet connection'); setState('idle'); caption('Voice needs internet. Tap the circle to retry'); return; }
+      S.silent += 1;
+      if (S.silent >= 4) { S.silent = 0; setState('idle'); return; }
+      setTimeout(listen, 200);
+    };
+    try { rec.start(); } catch (error) { S.rec = null; setTimeout(listen, 400); }
+  }
+
+  function speak(text) {
+    return new Promise((resolve) => {
+      const clean = plainForSpeech(text);
+      if (!clean || !('speechSynthesis' in window)) { resolve(); return; }
+      try { window.speechSynthesis.cancel(); } catch (error) { /* ignore */ }
+      const pieces = clean.match(/[^.!?।\n]+[.!?।]?/g) || [clean];
+      const chunks = [];
+      let current = '';
+      for (const piece of pieces) {
+        if ((current + piece).length > 170 && current) { chunks.push(current); current = piece; } else current += piece;
+      }
+      if (current.trim()) chunks.push(current);
+      setState('speaking');
+      S.stopSpeech = () => { S.stopSpeech = null; try { window.speechSynthesis.cancel(); } catch (error) { /* ignore */ } resolve(); };
+      chunks.forEach((chunk, position) => {
+        const utterance = new SpeechSynthesisUtterance(chunk.trim());
+        utterance.lang = speechLang(chunk);
+        utterance.rate = Number(appState.settings.voiceRate) || 1;
+        utterance.onboundary = () => { if (S) S.bump = 1; };
+        if (position === chunks.length - 1) {
+          utterance.onend = utterance.onerror = () => { if (S) S.stopSpeech = null; resolve(); };
+        }
+        window.speechSynthesis.speak(utterance);
+      });
+    });
+  }
+
+  async function handleTurn(text, { typed = false } = {}) {
+    if (!S || S.busy) return;
+    S.busy = true;
+    stopRecognition();
+    setState('thinking');
+    caption(text);
+    const existingChat = appState.chats.find((item) => item.id === appState.activeChatId) || null;
+    const media = flatMedia();
+    let reply = null;
+    try {
+      const result = await requestAI('/api/chat', {
+        prompt: text,
+        voice: true,
+        chatId: existingChat?.serverId || null,
+        attachments: media.length ? media : undefined
+      });
+      if (result.demo) {
+        window.VP.say(result.reason);
+        caption(result.reason);
+        if (S) { S.busy = false; setState('idle'); caption(result.reason); }
+        return;
+      }
+      reply = result.data.reply;
+      chatNormal(text, reply, result.data.provider, result.data.chatId, existingChat);
+      if (media.length) clearImageAttachment();
+    } catch (error) {
+      console.error('Voice request failed', error);
+      const message = error.message || 'Could not get an answer. Try again.';
+      window.VP.say(message);
+      if (S) { S.busy = false; setState('idle'); caption(message); }
+      return;
+    }
+    if (!S || !S.alive) return; // closed while thinking: the answer is already saved in the chat
+    await speak(reply);
+    if (!S) return;
+    S.busy = false;
+    if (S.alive) { setState('idle'); listen(); }
+  }
+
+  function close() {
+    if (!S) return;
+    S.alive = false;
+    cancelAnimationFrame(S.raf);
+    stopRecognition();
+    try { window.speechSynthesis?.cancel(); } catch (error) { /* ignore */ }
+    if (S.audio) {
+      S.audio.stream.getTracks().forEach((track) => track.stop());
+      try { S.audio.ctx.close(); } catch (error) { /* ignore */ }
+    }
+    try { S.wake?.release?.(); } catch (error) { /* ignore */ }
+    overlay.remove();
+    document.body.classList.remove('vp-voice-open');
+    overlay = null;
+    S = null;
+  }
+
+  function settingsMenu(anchor) {
+    const old = overlay.querySelector('.vp-voice-menu');
+    if (old) { old.remove(); return; }
+    const current = appState.settings.voiceLang || 'auto';
+    const rate = String(Number(appState.settings.voiceRate) || 1);
+    const langs = [['auto', 'Auto'], ['hi-IN', 'हिन्दी'], ['en-IN', 'English']];
+    const rates = [['0.9', 'Slow'], ['1', 'Normal'], ['1.2', 'Fast']];
+    const menu = document.createElement('div');
+    menu.className = 'vp-voice-menu';
+    menu.innerHTML = `<div class="t">Speaking language</div><div class="r">${langs.map(([v, l]) => `<button type="button" data-lang="${v}" class="${v === current ? 'on' : ''}">${l}</button>`).join('')}</div>
+      <div class="t">Voice speed</div><div class="r">${rates.map(([v, l]) => `<button type="button" data-rate="${v}" class="${v === rate ? 'on' : ''}">${l}</button>`).join('')}</div>`;
+    menu.addEventListener('click', (event) => {
+      const button = event.target.closest('button');
+      if (!button) return;
+      if (button.dataset.lang) appState.settings.voiceLang = button.dataset.lang;
+      if (button.dataset.rate) appState.settings.voiceRate = Number(button.dataset.rate);
+      persistState();
+      menu.remove();
+      if (S && S.state === 'listening') { stopRecognition(); setTimeout(listen, 150); }
+    });
+    overlay.appendChild(menu);
+  }
+
+  function open() {
+    if (overlay) return;
+    if (!SR) { window.VP.say('Voice assistant needs Chrome (speech recognition is not supported here).'); return; }
+    stopSpeaking();
+    overlay = document.createElement('div');
+    overlay.className = 'vp-voice st-idle';
+    overlay.setAttribute('role', 'dialog');
+    overlay.setAttribute('aria-label', 'Voice assistant');
+    overlay.innerHTML = `
+      <div class="vp-voice-top">
+        <button type="button" class="vp-vbtn" data-v="menu" aria-label="Chats"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M5 8h14M5 16h9"/></svg></button>
+        <button type="button" class="vp-vbtn" data-v="settings" aria-label="Voice settings"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><path d="M4 8h9M17 8h3M4 16h3M11 16h9"/><circle cx="15" cy="8" r="2"/><circle cx="9" cy="16" r="2"/></svg></button>
+      </div>
+      <button type="button" class="vp-orb-wrap" data-v="orb" aria-label="Talk"><span class="vp-orb"><i class="fx a"></i><i class="fx b"></i></span></button>
+      <div class="vp-voice-cap" aria-live="polite"></div>
+      <div class="vp-voice-bar">
+        <form class="vp-voice-input" data-v="form"><button type="button" data-v="plus" aria-label="Attach"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button><input type="text" placeholder="Ask VidPrep AI" enterkeyhint="send" autocomplete="off"></form>
+        <button type="button" class="vp-vbtn big" data-v="mute" aria-label="Mute microphone">${MIC}</button>
+        <button type="button" class="vp-vbtn big white" data-v="close" aria-label="End voice mode"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+      </div>`;
+    document.body.appendChild(overlay);
+    document.body.classList.add('vp-voice-open');
+    S = { alive: true, busy: false, muted: false, state: 'idle', lvl: 0, bump: 0, rec: null, silent: 0, heard: false, audio: null, raf: 0 };
+    try { navigator.wakeLock?.request('screen').then((lock) => { if (S) S.wake = lock; else lock.release(); }).catch(() => {}); } catch (error) { /* ignore */ }
+
+    overlay.addEventListener('click', (event) => {
+      const target = event.target.closest('[data-v]');
+      if (!target || !S) return;
+      const action = target.dataset.v;
+      if (action === 'close') close();
+      else if (action === 'menu') { close(); drawer.classList.remove('hidden'); }
+      else if (action === 'settings') settingsMenu(target);
+      else if (action === 'plus') fileInput.click();
+      else if (action === 'mute') {
+        S.muted = !S.muted;
+        target.innerHTML = S.muted ? MIC_OFF : MIC;
+        target.classList.toggle('muted', S.muted);
+        target.setAttribute('aria-label', S.muted ? 'Unmute microphone' : 'Mute microphone');
+        if (S.muted) { stopRecognition(); if (S.state === 'listening') setState('muted'); }
+        else if (!S.busy && S.state !== 'speaking') listen();
+        else if (S.state === 'speaking') { /* resumes listening after the answer */ }
+      } else if (action === 'orb') {
+        if (S.state === 'speaking' && S.stopSpeech) S.stopSpeech();   // interrupt the answer, then it listens again
+        else if (S.state === 'idle' || S.state === 'muted') { S.muted = false; overlay.querySelector('[data-v="mute"]').innerHTML = MIC; overlay.querySelector('[data-v="mute"]').classList.remove('muted'); listen(); }
+      }
+    });
+    overlay.querySelector('form').addEventListener('submit', (event) => {
+      event.preventDefault();
+      const input = event.target.querySelector('input');
+      const value = input.value.trim();
+      if (!value || S.busy) return;
+      input.value = '';
+      if (S.stopSpeech) S.stopSpeech();
+      void handleTurn(value, { typed: true });
+    });
+    startAnalyser();
+    S.raf = requestAnimationFrame(animate);
+    listen();
+  }
+
+  waveButton.addEventListener('click', open);
+})();
