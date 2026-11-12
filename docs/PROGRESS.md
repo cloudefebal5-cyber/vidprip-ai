@@ -67,3 +67,7 @@
 - Permanent delete: single chat, quiz, content, or everything (api/history.js actions delete-chat / delete-quiz / delete-content / delete-all).
 - New Settings: Profile, Usage, Preferences, Capabilities, Permissions, Color mode, Font style, Voice, Haptics, Notifications, Time & focus, Privacy, Sharing, Log out.
 - New optional env vars: CEREBRAS_API_KEY(_2/_3), OPENROUTER_API_KEY(_2/_3).
+
+## Update: 3 providers x 6 keys, OpenRouter + Cerebras removed
+- Active providers: Groq, Gemini, Cloudflare Workers AI. Each supports 6 keys (`KEY`, `KEY_2` ... `KEY_6`) = 18 total. OpenRouter and Cerebras code/env vars removed (paid).
+- Cloudflare: optional per-key account id `CLOUDFLARE_ACCOUNT_ID_2.._6` (falls back to `CLOUDFLARE_ACCOUNT_ID`).
