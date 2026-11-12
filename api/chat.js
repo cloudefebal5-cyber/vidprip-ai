@@ -60,7 +60,7 @@ export default async function handler(req, res) {
     const run = (withMedia) => {
       const hasMedia = withMedia.length > 0;
       return generateWithChain(hasMedia ? visionChain(withMedia) : textChain({ math }), {
-        systemPrompt: chatSystemPrompt(styleInstructions(req.body), { math, hasMedia, linkNotes: notes.join(' ') }),
+        systemPrompt: chatSystemPrompt(styleInstructions(req.body), { math, hasMedia, linkNotes: notes.join(' '), voice: req.body?.voice === true }),
         userPrompt,
         conversation
       });
