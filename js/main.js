@@ -358,6 +358,7 @@ function clearCachedAccountHistory() {
     .filter((key) => key && (
       key === 'vp_chats' ||
       key === 'vp_quizzes' ||
+      key === 'vp_media' ||
       key === 'vp_contents' ||
       key.startsWith('vp_quiz_') ||
       key.startsWith('vp_content_')
@@ -922,11 +923,13 @@ function renderChatHistory() {
       <button type="button" data-msg-act="copy" data-i="${index}" aria-label="Copy">${ICON.copy}</button>
       ${role === 'assistant' ? `<button type="button" data-msg-act="speak" data-i="${index}" aria-label="Read aloud" class="${speaking.index === index ? 'on' : ''}">${speaking.index === index ? ICON.stop : ICON.speaker}</button>` : ''}
     </div>` : '');
-  chatList.innerHTML = messages.map((message, index) => message.role === 'assistant'
+  chatList.innerHTML = messages.map((message, index) => message.role === 'assistant' && message.mediaId
+    ? imageMessageHTML(message)
+    : message.role === 'assistant'
     ? `<div class="vp-message vp-message-assistant"><div class="vp-col"><div class="vp-bubble assistant vp-md">${window.renderMarkdown(appState.reveal && index === lastIndex && !pending ? revealText(appState.reveal) : message.content)}</div>${actions(index, 'assistant')}</div></div>`
     : `<div class="vp-message vp-message-user"><div class="vp-col"><div class="vp-bubble user">${escapeHTML(message.content)}</div>${actions(index, 'user')}</div></div>`
   ).join('') + (pending
-    ? '<div class="vp-message vp-message-assistant"><div class="vp-thinking" role="status" aria-label="VidPrep AI is thinking"><img src="assets/vidprep-ai-mark.png" alt=""></div></div>'
+    ? (pending.image ? imageWaitHTML() : '<div class="vp-message vp-message-assistant"><div class="vp-thinking" role="status" aria-label="VidPrep AI is thinking"><img src="assets/vidprep-ai-mark.png" alt=""></div></div>')
     : '');
   window.typesetMath(chatList);
   requestAnimationFrame(() => { chatList.scrollTop = chatList.scrollHeight; });
@@ -1035,19 +1038,17 @@ function chatDateLabel(value) {
 function updateDrawerMedia() {
   const row = drawer.querySelector('#vp-media-row');
   if (!row) return;
+  const pictures = readMedia().slice(0, 6).map((item) => `
+    <button type="button" class="vp-media-tile img" data-media-id="${escapeHTML(item.id)}" aria-label="Open image"><img src="${item.image}" alt=""></button>`);
   const quizzes = readStorage('vp_quizzes', []).map((item) => ({ ...item, isContent: false }));
   const contents = readStorage('vp_contents', []).map((item) => ({ ...item, isContent: true }));
-  const items = [...contents, ...quizzes].slice(0, 6);
-  if (!items.length) {
-    row.innerHTML = '<span class="vp-media-tile empty" aria-hidden="true"></span>';
-    return;
-  }
-  row.innerHTML = items.map((item) => `
+  const others = [...contents, ...quizzes].slice(0, 6).map((item) => `
     <button type="button" class="vp-media-tile" data-target="#/${item.isContent ? 'content' : 'quiz'}/${escapeHTML(item.id)}">
       <img src="assets/vidprep-ai-mark.png" alt="">
       <small>${escapeHTML(clampText(item.title || (item.isContent ? 'Content' : 'Quiz')))}</small>
-    </button>
-  `).join('');
+    </button>`);
+  const tiles = [...pictures, ...others].slice(0, 8);
+  row.innerHTML = tiles.length ? tiles.join('') : '<span class="vp-media-tile empty" aria-hidden="true"></span>';
 }
 
 function updateDrawer(query = '') {
@@ -1110,6 +1111,181 @@ function chatNormal(message, reply, provider = null, serverId = null, existingCh
   renderChatHistory();
   if (reply && typing) startReveal(reply);
   updateDrawer();
+}
+
+// =====================  Image mode (Chat / Image selector)  =====================
+// Pictures come from /api/image (its own IMAGE_API_KEY keys). They are kept on this device in "vp_media"
+// (shown in the sidebar Media row) so they survive the chat list being reloaded from the account.
+function kindIcon(kind) {
+  return kind === 'image'
+    ? '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="15" rx="3.5"/><circle cx="9" cy="10" r="1.6"/><path d="m4.5 17.5 4.7-4.6 3.4 3.2 2.3-2.2 4.6 4.1"/></svg>'
+    : '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12a7.5 7.5 0 0 1-10.9 6.7L4 20l1.4-4.4A7.5 7.5 0 1 1 20 12Z"/></svg>';
+}
+
+function syncKindUI() {
+  const wrap = document.getElementById('vp-kind-wrap');
+  if (!wrap) return;
+  const image = appState.kind === 'image';
+  wrap.hidden = Boolean(appState.mode); // Quiz / Shorts / Long video have their own mode chip
+  wrap.querySelector('.lb').textContent = image ? 'Image' : 'Chat';
+  wrap.querySelector('.ic').innerHTML = kindIcon(image ? 'image' : 'chat');
+  wrap.querySelectorAll('[data-kind]').forEach((item) => item.classList.toggle('on', item.dataset.kind === (image ? 'image' : 'chat')));
+  if (!appState.mode) textarea.placeholder = image ? 'Describe the image you want…' : 'Paste a link, topic or notes…';
+}
+
+function mediaCacheStore() {
+  return window.__vpMediaCache || (window.__vpMediaCache = {});
+}
+
+function readMedia() {
+  const list = readStorage('vp_media', []);
+  return Array.isArray(list) ? list : [];
+}
+
+function findMedia(id) {
+  return mediaCacheStore()[id] || readMedia().find((item) => item.id === id) || null;
+}
+
+function saveMedia(item) {
+  mediaCacheStore()[item.id] = item;
+  let list = [item, ...readMedia().filter((entry) => entry.id !== item.id)].slice(0, 10);
+  while (list.length) {
+    try {
+      localStorage.setItem('vp_media', JSON.stringify(list));
+      return;
+    } catch (error) {
+      list = list.slice(0, -1); // storage full: drop the oldest picture and retry
+    }
+  }
+}
+
+function deleteMedia(id) {
+  delete mediaCacheStore()[id];
+  try {
+    localStorage.setItem('vp_media', JSON.stringify(readMedia().filter((item) => item.id !== id)));
+  } catch (error) { /* ignore */ }
+}
+
+function shrinkImage(src, max = 896, quality = 0.85) {
+  return new Promise((resolve) => {
+    const img = new Image();
+    img.onload = () => {
+      try {
+        const scale = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight));
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.round(img.naturalWidth * scale);
+        canvas.height = Math.round(img.naturalHeight * scale);
+        canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+        resolve(canvas.toDataURL('image/jpeg', quality));
+      } catch (error) {
+        resolve(src);
+      }
+    };
+    img.onerror = () => resolve(src);
+    img.src = src;
+  });
+}
+
+function imageMessageHTML(message) {
+  const media = findMedia(message.mediaId);
+  const body = media
+    ? `<button type="button" class="vp-imgbtn" data-media-id="${escapeHTML(media.id)}" aria-label="Open image"><img src="${media.image}" alt="${escapeHTML(media.prompt || 'Generated image')}"></button>`
+    : '<div class="vp-img-gone">This image is no longer saved on this device.</div>';
+  return `<div class="vp-message vp-message-assistant"><div class="vp-col"><div class="vp-bubble assistant vp-imgmsg">${body}</div></div></div>`;
+}
+
+function imageWaitHTML() {
+  return '<div class="vp-message vp-message-assistant"><div class="vp-bubble assistant vp-imgmsg"><div class="vp-imgwait" role="status"><img src="assets/vidprep-ai-mark.png" alt=""><span>Creating your image…</span></div></div></div>';
+}
+
+function openImageViewer(id) {
+  const media = findMedia(id);
+  if (!media) return;
+  document.querySelector('.vp-imgview')?.remove();
+  const view = document.createElement('div');
+  view.className = 'vp-imgview';
+  view.innerHTML = `<div class="vp-imgview-card">
+      <div class="vp-imgview-head"><strong>Image</strong><button type="button" data-iv="close" aria-label="Close"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+      <img src="${media.image}" alt="${escapeHTML(media.prompt || 'Generated image')}">
+      <p class="vp-imgview-prompt">${escapeHTML(media.prompt || '')}</p>
+      <div class="vp-imgview-actions">
+        <a class="vp-pill dark" href="${media.image}" download="vidprep-ai-${escapeHTML(media.id)}.jpg">Download</a>
+        <button type="button" class="vp-pill" data-iv="delete">Delete</button>
+      </div>
+    </div>`;
+  view.addEventListener('click', (event) => {
+    const action = event.target.closest('[data-iv]')?.dataset.iv;
+    if (action === 'delete') {
+      deleteMedia(id);
+      view.remove();
+      updateDrawerMedia();
+      if (chatList.querySelector(`[data-media-id="${id}"]`)) renderChatHistory();
+      window.VP.say('Image deleted');
+    } else if (action === 'close' || event.target === view) {
+      view.remove();
+    }
+  });
+  document.body.appendChild(view);
+}
+
+function chatImage(prompt, mediaId, existingChat = null) {
+  const messages = [
+    ...(existingChat?.messages || []),
+    { role: 'user', content: prompt },
+    { role: 'assistant', content: `Generated image: ${prompt}`, mediaId }
+  ];
+  const chat = {
+    ...existingChat,
+    id: existingChat?.id || makeId('chat'),
+    serverId: existingChat?.serverId || null,
+    message: messages.find((item) => item.role === 'user')?.content || prompt,
+    reply: messages[messages.length - 1].content,
+    messages,
+    provider: existingChat?.provider || null,
+    createdAt: existingChat?.createdAt || new Date().toISOString(),
+    mode: 'chat'
+  };
+  appState.chats = appState.chats.filter((item) => item.id !== chat.id);
+  appState.chats.unshift(chat);
+  appState.activeChatId = chat.id;
+  persistState();
+  stopReveal();
+  renderChatHistory();
+  updateDrawer();
+}
+
+async function sendImagePrompt(prompt) {
+  if (!prompt) {
+    window.VP.say('Describe the image you want first.');
+    textarea.focus();
+    return false;
+  }
+  const config = await publicConfigPromise;
+  if (config && config.imageConfigured === false) {
+    window.VP.say('Image generation is not set up yet. Add IMAGE_API_KEY on the server.');
+    return false;
+  }
+  const existingChat = appState.chats.find((item) => item.id === appState.activeChatId) || null;
+  appState.pending = { message: prompt, image: true };
+  renderChatHistory();
+  let result;
+  try {
+    result = await requestAI('/api/image', { prompt });
+  } finally {
+    appState.pending = null;
+  }
+  if (result.demo) {
+    renderChatHistory();
+    window.VP.say(result.reason);
+    return false;
+  }
+  const original = `data:${result.data.mimeType || 'image/png'};base64,${result.data.image}`;
+  const image = await shrinkImage(original);
+  const id = makeId('media');
+  saveMedia({ id, prompt, image, createdAt: new Date().toISOString() });
+  chatImage(prompt, id, existingChat);
+  notifyDone('Your image is ready', prompt.slice(0, 90));
+  return true;
 }
 
 function saveQuiz(quiz) {
@@ -1270,6 +1446,7 @@ function refreshModeDisplay() {
   } else {
     textarea.placeholder = 'Paste a link, topic or notes…';
   }
+  syncKindUI();
 }
 
 function setMode(mode) {
@@ -1279,6 +1456,7 @@ function setMode(mode) {
     window.VP.say('Video frames work in Chat. Photos and PDFs stay attached.');
   }
   appState.mode = mode;
+  if (mode) appState.kind = 'chat';
   window.__vpMode = mode;
   const allItems = document.querySelectorAll('[data-mode]');
   allItems.forEach((item) => {
@@ -1360,6 +1538,8 @@ window.VP = {
         }
         return true;
       }
+
+      if (appState.kind === 'image') return await sendImagePrompt(cleaned);
 
       const existingChat = appState.chats.find((item) => item.id === appState.activeChatId) || null;
       const media = flatMedia();
@@ -2282,14 +2462,14 @@ textarea.addEventListener('keydown', (event) => {
     let target = 0.04;
     if (S.state === 'listening') {
       const level = micLevel();
-      target = level !== null ? Math.min(1, level * 7) : S.bump * 0.85 + 0.05 * (Math.sin(t * 1.7) + 1);
+      target = level !== null ? Math.min(1, level * 8) : Math.min(1, S.bump * 1.0 + 0.09 * (Math.sin(t * 2.3) + 1));
     } else if (S.state === 'speaking') {
-      target = 0.22 + 0.22 * (Math.sin(t * 7.3) * 0.5 + 0.5) * (Math.sin(t * 2.1 + 1) * 0.5 + 0.5) + S.bump * 0.45;
+      target = 0.3 + 0.3 * (Math.sin(t * 7.3) * 0.5 + 0.5) * (Math.sin(t * 2.1 + 1) * 0.5 + 0.5) + S.bump * 0.4;
     } else if (S.state === 'thinking') {
       target = 0.1 + 0.08 * Math.sin(t * 2.2);
     }
-    S.bump *= 0.9;
-    S.lvl += (target - S.lvl) * 0.2;
+    S.bump *= 0.93;
+    S.lvl += (target - S.lvl) * 0.28;
     overlay.style.setProperty('--lvl', Math.max(0, S.lvl).toFixed(3));
     S.raf = requestAnimationFrame(animate);
   }
@@ -2381,14 +2561,13 @@ textarea.addEventListener('keydown', (event) => {
     stopRecognition();
     setState('thinking');
     caption(text);
-    const existingChat = appState.chats.find((item) => item.id === appState.activeChatId) || null;
     const media = flatMedia();
     let reply = null;
     try {
       const result = await requestAI('/api/chat', {
         prompt: text,
         voice: true,
-        chatId: existingChat?.serverId || null,
+        history: S.history.slice(-10),
         attachments: media.length ? media : undefined
       });
       if (result.demo) {
@@ -2398,7 +2577,8 @@ textarea.addEventListener('keydown', (event) => {
         return;
       }
       reply = result.data.reply;
-      chatNormal(text, reply, result.data.provider, result.data.chatId, existingChat);
+      // Voice talk is private: kept only in memory for follow-up questions, never added to chat history.
+      S.history.push({ role: 'user', content: text }, { role: 'assistant', content: reply });
       if (media.length) clearImageAttachment();
     } catch (error) {
       console.error('Voice request failed', error);
@@ -2407,7 +2587,7 @@ textarea.addEventListener('keydown', (event) => {
       if (S) { S.busy = false; setState('idle'); caption(message); }
       return;
     }
-    if (!S || !S.alive) return; // closed while thinking: the answer is already saved in the chat
+    if (!S || !S.alive) return; // closed while thinking
     await speak(reply);
     if (!S) return;
     S.busy = false;
@@ -2476,7 +2656,7 @@ textarea.addEventListener('keydown', (event) => {
       </div>`;
     document.body.appendChild(overlay);
     document.body.classList.add('vp-voice-open');
-    S = { alive: true, busy: false, muted: false, state: 'idle', lvl: 0, bump: 0, rec: null, silent: 0, heard: false, audio: null, raf: 0 };
+    S = { history: [], alive: true, busy: false, muted: false, state: 'idle', lvl: 0, bump: 0, rec: null, silent: 0, heard: false, audio: null, raf: 0 };
     try { navigator.wakeLock?.request('screen').then((lock) => { if (S) S.wake = lock; else lock.release(); }).catch(() => {}); } catch (error) { /* ignore */ }
 
     overlay.addEventListener('click', (event) => {
@@ -2515,4 +2695,39 @@ textarea.addEventListener('keydown', (event) => {
   }
 
   waveButton.addEventListener('click', open);
+})();
+
+// ---- Chat / Image selector wiring ----
+(() => {
+  const wrap = document.getElementById('vp-kind-wrap');
+  if (!wrap) return;
+  const button = wrap.querySelector('#vp-kind');
+  const menu = wrap.querySelector('.vp-kind-menu');
+  appState.kind = appState.kind || 'chat';
+  const closeMenu = () => { menu.classList.remove('open'); button.setAttribute('aria-expanded', 'false'); };
+  button.addEventListener('click', (event) => {
+    event.stopPropagation();
+    button.setAttribute('aria-expanded', String(menu.classList.toggle('open')));
+  });
+  menu.addEventListener('click', (event) => {
+    const item = event.target.closest('[data-kind]');
+    if (!item) return;
+    appState.kind = item.dataset.kind === 'image' ? 'image' : 'chat';
+    closeMenu();
+    syncKindUI();
+    textarea.focus();
+  });
+  document.addEventListener('click', (event) => { if (!wrap.contains(event.target)) closeMenu(); });
+  // Open a picture from the chat or from the sidebar Media row.
+  chatList.addEventListener('click', (event) => {
+    const target = event.target.closest('[data-media-id]');
+    if (target) openImageViewer(target.dataset.mediaId);
+  });
+  drawer.addEventListener('click', (event) => {
+    const target = event.target.closest('[data-media-id]');
+    if (!target) return;
+    drawer.classList.add('hidden');
+    openImageViewer(target.dataset.mediaId);
+  });
+  syncKindUI();
 })();
