@@ -108,6 +108,16 @@ body.vp-booting .app{visibility:hidden}
         <button class="rb" type="button" aria-label="Attach">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
         </button>
+        <div class="vp-kind" id="vp-kind-wrap">
+          <button class="vp-kind-btn" id="vp-kind" type="button" aria-haspopup="true" aria-expanded="false" aria-label="Choose Chat or Image">
+            <span class="ic"></span><span class="lb">Chat</span>
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m7 10 5 5 5-5"/></svg>
+          </button>
+          <div class="vp-kind-menu" role="menu">
+            <button type="button" role="menuitem" data-kind="chat"><span class="mi"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12a7.5 7.5 0 0 1-10.9 6.7L4 20l1.4-4.4A7.5 7.5 0 1 1 20 12Z"/></svg></span><span class="mt">Chat</span><svg class="ck" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></button>
+            <button type="button" role="menuitem" data-kind="image"><span class="mi"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="15" rx="3.5"/><circle cx="9" cy="10" r="1.6"/><path d="m4.5 17.5 4.7-4.6 3.4 3.2 2.3-2.2 4.6 4.1"/></svg></span><span class="mt">Image</span><svg class="ck" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></button>
+          </div>
+        </div>
         <button class="chip" id="chip" type="button" aria-label="Choose mode"></button>
         <div class="sp"></div>
         <button class="mic" type="button" aria-label="Voice input">
