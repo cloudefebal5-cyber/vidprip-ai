@@ -71,3 +71,7 @@
 ## Update: 3 providers x 6 keys, OpenRouter + Cerebras removed
 - Active providers: Groq, Gemini, Cloudflare Workers AI. Each supports 6 keys (`KEY`, `KEY_2` ... `KEY_6`) = 18 total. OpenRouter and Cerebras code/env vars removed (paid).
 - Cloudflare: optional per-key account id `CLOUDFLARE_ACCOUNT_ID_2.._6` (falls back to `CLOUDFLARE_ACCOUNT_ID`).
+
+## Update: Chat / Image selector
+- Composer has a Chat / Image selector (next to +). Image mode calls `/api/image` (lib/ai/image.js) with its OWN keys: `IMAGE_API_KEY` ... `_6` (+ `IMAGE_ACCOUNT_ID[_N]`, optional `IMAGE_MODEL`, default flux-1-schnell). It never uses the text provider keys.
+- Pictures are stored on the device only (`vp_media`, newest 10) and shown in the sidebar Media row; they are not saved on the server.
