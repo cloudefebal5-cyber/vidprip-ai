@@ -1,6 +1,6 @@
 // VidPrep AI service worker: makes the app installable and keeps the shell available offline.
 // Network-first for app files so a new deploy shows up immediately; API calls are never cached.
-const CACHE = 'vidprep-shell-v3';
+const CACHE = 'vidprep-shell-v4';
 const SHELL = [
   '/', '/index.html', '/css/app.css', '/js/main.js', '/js/markdown.js',
   '/manifest.webmanifest', '/assets/vidprep-ai-mark.png', '/assets/icon-192.png', '/assets/icon-512.png'
