@@ -1,4 +1,5 @@
 import { configuredProviders } from '../lib/ai/providers.js';
+import { imageConfigured } from '../lib/ai/image.js';
 
 export default function handler(req, res) {
   res.setHeader('Cache-Control', 'no-store');
@@ -10,6 +11,7 @@ export default function handler(req, res) {
     supabaseAnonKey: process.env.SUPABASE_ANON_KEY || null,
     usageConfigured: Boolean(process.env.SUPABASE_SERVICE_ROLE_KEY),
     dailyRequestLimit: 20,
-    providersConfigured: configuredProviders()
+    providersConfigured: configuredProviders(),
+    imageConfigured: imageConfigured()
   });
 }
